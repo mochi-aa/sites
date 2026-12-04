@@ -563,6 +563,9 @@ border:1px solid rgba(255,255,255,.7);
 .card.managing .card-check.on{background:var(--accent);border-color:var(--accent)}
 .card.managing .card-check.on::after{content:"";width:6px;height:10px;border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .card.managing .card-head{padding-left:24px}
+/* 管理模式下整张卡片只负责选中：入口不可点击、铅笔也禁用 */
+.card.managing .entry{pointer-events:none;opacity:.55}
+.card.managing .pen-btn{pointer-events:none;opacity:.4}
 
 /* 管理工具条 */
 .mgrbar{
@@ -1392,6 +1395,17 @@ function cardHTML(s){
         : ' data-act="goCheckin" data-id="' + s.id + '" href="' + esc(actionUrl) + '" target="_blank" rel="noopener"')
     : ' href="' + esc(actionUrl) + '" target="_blank" rel="noopener"';
 
+  // 管理模式下三个入口不生成链接，点了只选中卡片，避免误触跳转
+  const homeEntry = managing
+    ? '<span class="entry">首页</span>'
+    : '<a class="entry" href="' + esc(home) + '" target="_blank" rel="noopener">首页</a>';
+  const marketEntry = managing
+    ? '<span class="entry">模型广场</span>'
+    : '<a class="entry" href="' + esc(marketUrl) + '" target="_blank" rel="noopener">模型广场</a>';
+  const actionEntry = managing
+    ? '<span class="entry' + (checked ? ' done' : '') + '">' + actionText + '</span>'
+    : '<a class="entry' + (checked ? ' done' : '') + (pending ? ' confirm' : '') + '"' + actionAttrs + '>' + actionText + '</a>';
+
   return '' +
   '<div class="card' + (managing ? ' managing' : '') + '" data-card="' + s.id + '">' +
     '<div class="card-check' + (isSel ? ' on' : '') + '" data-check="' + s.id + '"></div>' +
@@ -1406,9 +1420,7 @@ function cardHTML(s){
     '</div>' +
     '<div class="card-note' + (s.note ? '' : ' empty') + '">' + esc(s.note || '暂无备注') + '</div>' +
     '<div class="card-entries">' +
-      '<a class="entry" href="' + esc(home) + '" target="_blank" rel="noopener">首页</a>' +
-      '<a class="entry" href="' + esc(marketUrl) + '" target="_blank" rel="noopener">模型广场</a>' +
-      '<a class="entry' + (checked ? ' done' : '') + (pending ? ' confirm' : '') + '"' + actionAttrs + '>' + actionText + '</a>' +
+      homeEntry + marketEntry + actionEntry +
     '</div>' +
   '</div>';
 }
@@ -1488,6 +1500,18 @@ grid.addEventListener('contextmenu', function(e){ if (e.target.closest('.card'))
 
 grid.addEventListener('click', function(e){
   if (longPressed) { longPressed = false; return; }
+
+  // 管理模式：点卡片任何位置都只切换选中，不跳转、不编辑
+  if (managing) {
+    const cardM = e.target.closest('.card[data-card]');
+    if (cardM) {
+      e.preventDefault(); e.stopPropagation();
+      const idM = cardM.dataset.card;
+      if (selected.has(idM)) selected.delete(idM); else selected.add(idM);
+      render();
+      return;
+    }
+  }
 
   // 点铅笔时直接打开编辑
   const pen = e.target.closest('[data-edit]');
