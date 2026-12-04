@@ -477,18 +477,26 @@ border:1px solid rgba(255,255,255,.7);
 @media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:330px){.grid{grid-template-columns:1fr}}
 
-/* 卡片：min-height 给出 16:9 的基准高度，备注多行时自动撑高 */
+/* 卡片：min-height 给出 16:9 的基准高度，备注多行时由内容撑高。
+   注意不能用 aspect-ratio —— 它会锁定高度，内容超出后只会被 overflow 裁掉。 */
 .card{
   background:var(--surface);border:var(--border);border-radius:var(--r-card);
   box-shadow:var(--shadow);padding:8px 10px 9px;
   display:flex;flex-direction:column;justify-content:flex-start;
-  /* 用 aspect-ratio 定基准比例，同时允许内容把卡片撑高 */
-  aspect-ratio:16 / 9;
-  height:auto;
+  /* 两列布局下卡片宽 = (100vw - 两侧28 - 间距10) / 2，取 16:9 为最小高度 */
+  min-height:calc((100vw - 38px) / 2 * 9 / 16);
   gap:0;
   transition:box-shadow var(--dur) var(--ease), transform .15s var(--ease);
   position:relative;overflow:hidden;
   touch-action:manipulation;
+}
+@media(min-width:640px){
+  /* 三列：宽 = (720 - 28 - 20) / 3 */
+  .card{min-height:calc((min(720px, 100vw) - 48px) / 3 * 9 / 16)}
+}
+@media(max-width:330px){
+  /* 单列：宽 = 100vw - 28 */
+  .card{min-height:calc((100vw - 28px) * 9 / 16)}
 }
 .card:active{transform:scale(.985)}
 .card.managing{outline:2px solid var(--accent);outline-offset:2px}
@@ -525,10 +533,21 @@ border:1px solid rgba(255,255,255,.7);
      注意不能用 -webkit-box，它会把换行符压平。 */
   white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
   flex:0 0 auto;
-  /* 最多 4 行（1.4 行高 × 4），超出裁掉 */
-  max-height:calc(1.4em * 4);
+  /* 最多 3 行（1.4 行高 × 3），再多就裁掉，避免卡片过度拉长 */
+  max-height:calc(1.4em * 3);
   overflow:hidden;
   margin-bottom:6px;
+  position:relative;
+}
+/* 备注被截断时，在最后一行文字末尾紧跟一个省略号。
+   用行内 span 而不是绝对定位，这样它天然贴着文字，不会孤立在右边。 */
+.card-note .note-more{
+  color:var(--muted);
+  font-weight:700;
+  letter-spacing:0;
+  /* 一点浅底，盖住被裁字的下半截 */
+  background:var(--surface);
+  padding-left:2px;
 }
 .card-note.empty{display:none}
 
@@ -1372,7 +1391,59 @@ function render(){
     return;
   }
   grid.innerHTML = list.map(cardHTML).join('');
+  // 等一帧，确保浏览器完成布局后再测量备注高度
+  if (window.requestAnimationFrame) {
+    requestAnimationFrame(function(){ markClippedNotes(); });
+  } else {
+    setTimeout(markClippedNotes, 0);
+  }
   renderMgrbar();
+}
+
+/* 标记被截断的备注：内容实际超过 3 行时，在文字末尾追加一个省略号。
+   用行内 span 紧跟最后一行文字，比固定在右下角更容易看出「后面还有」。
+
+   测量方式说明：不能用 clientHeight —— 备注在 flex 容器里会被拉伸，
+   clientHeight 会等于 scrollHeight，永远判不出溢出。
+   这里临时把 max-height 解除，量出完整高度，再和 3 行上限比较。 */
+function markClippedNotes(){
+  const notes = grid.querySelectorAll('.card-note');
+  for (let i = 0; i < notes.length; i++) {
+    const el = notes[i];
+    // 先移除上次插入的省略号，再按原始文字重新判断
+    const old = el.querySelector('.note-more');
+    if (old) old.remove();
+
+    // 3 行的高度上限（与 CSS 的 max-height: calc(1.4em * 3) 保持一致）
+    const cs = getComputedStyle(el);
+    const lineH = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.4) || 14.7;
+    const maxH = lineH * 3;
+
+    // 临时解除限制，量完整内容高度
+    const prevMax = el.style.maxHeight;
+    const prevOverflow = el.style.overflow;
+    el.style.maxHeight = 'none';
+    el.style.overflow = 'visible';
+    const fullH = el.scrollHeight;
+    el.style.maxHeight = prevMax;
+    el.style.overflow = prevOverflow;
+
+    // 留 1px 容差，避免小数像素误判
+    if (fullH - maxH > 1) {
+      const more = document.createElement('span');
+      more.className = 'note-more';
+      more.textContent = '…';
+      el.appendChild(more);
+    }
+  }
+  // 调试用：记录本次检测结果
+  window.__noteDebug = Array.prototype.map.call(notes, function(n){
+    return {
+      text: n.textContent.slice(0, 30),
+      hasMore: !!n.querySelector('.note-more'),
+      h: n.scrollHeight
+    };
+  });
 }
 
 /* 卡片：名字 + 编辑 + 灯 + 一行备注 + 三个同色入口 */
@@ -1929,6 +2000,21 @@ setInterval(function(){
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden) { currentDay = today(); render(); }
 });
+
+/* 窗口尺寸变化或字体加载完成后，备注可显示的行数会变，需要重新判断省略号 */
+let noteRecheckTimer = null;
+function scheduleNoteRecheck(){
+  if (noteRecheckTimer) clearTimeout(noteRecheckTimer);
+  noteRecheckTimer = setTimeout(function(){
+    try { markClippedNotes(); } catch (e) {}
+  }, 120);
+}
+window.addEventListener('resize', scheduleNoteRecheck);
+window.addEventListener('orientationchange', scheduleNoteRecheck);
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(function(){ scheduleNoteRecheck(); }).catch(function(){});
+}
+window.addEventListener('load', function(){ scheduleNoteRecheck(); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', function(){
