@@ -521,10 +521,13 @@ border:1px solid rgba(255,255,255,.7);
 /* 备注：有备注才占一行；没有就完全收起，避免空旷 */
 .card-note{
   font-size:10.5px;color:var(--muted);line-height:1.4;
-  /* 允许多行：最多 4 行，超出才省略 */
+  /* 保留用户输入的换行：pre-wrap 让 \n 生效，长词也能断行。
+     注意不能用 -webkit-box，它会把换行符压平。 */
+  white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
   flex:0 0 auto;
-  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;
-  overflow:hidden;overflow-wrap:anywhere;word-break:break-word;
+  /* 最多 4 行（1.4 行高 × 4），超出裁掉 */
+  max-height:calc(1.4em * 4);
+  overflow:hidden;
   margin-bottom:6px;
 }
 .card-note.empty{display:none}
