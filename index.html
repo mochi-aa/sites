@@ -539,15 +539,24 @@ border:1px solid rgba(255,255,255,.7);
   margin-bottom:6px;
   position:relative;
 }
-/* 备注被截断时，在最后一行文字末尾紧跟一个省略号。
-   用行内 span 而不是绝对定位，这样它天然贴着文字，不会孤立在右边。 */
+/* 备注被截断时，在可见区域的右下角显示省略号。
+   注意：不能把省略号追加到文字末尾 —— 它会被排到被 overflow:hidden
+   裁掉的那一行里，跟着一起消失。所以必须定位在「可见的 3 行」右下角。 */
 .card-note .note-more{
+  position:absolute;
+  right:0;
+  /* 贴住可见区域的底部，稍微上提一点避免被裁到边 */
+  bottom:0;
+  height:1.4em;
+  line-height:1.4em;
   color:var(--muted);
   font-weight:700;
-  letter-spacing:0;
-  /* 一点浅底，盖住被裁字的下半截 */
-  background:var(--surface);
-  padding-left:2px;
+  /* 左侧留出渐变，盖住被裁掉半截的字 */
+  padding-left:12px;
+  background:linear-gradient(to right, transparent, var(--surface) 40%);
+  pointer-events:none;
+  /* 确保它画在文字之上 */
+  z-index:1;
 }
 .card-note.empty{display:none}
 
@@ -1417,7 +1426,6 @@ function markClippedNotes(){
     // 3 行的高度上限（与 CSS 的 max-height: calc(1.4em * 3) 保持一致）
     const cs = getComputedStyle(el);
     const lineH = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.4) || 14.7;
-    const maxH = lineH * 3;
 
     // 临时解除限制，量完整内容高度
     const prevMax = el.style.maxHeight;
@@ -1428,19 +1436,25 @@ function markClippedNotes(){
     el.style.maxHeight = prevMax;
     el.style.overflow = prevOverflow;
 
-    // 留 1px 容差，避免小数像素误判
-    if (fullH - maxH > 1) {
+    // 判断阈值：只要备注「用到第 3 行」就提示，不要求严格超出。
+    // 原因：刚好 3 行时装满了整个区域，和「被截断」在视觉上无法区分，
+    // 用户会以为内容没写完。宁可多提示一次，也不要让人怀疑备注被切了。
+    const usedLines = fullH / lineH;
+    if (usedLines > 2.9) {
       const more = document.createElement('span');
       more.className = 'note-more';
       more.textContent = '…';
       el.appendChild(more);
     }
+    // 记录测量值，方便排查
+    el.dataset.lines = usedLines.toFixed(2);
   }
   // 调试用：记录本次检测结果
   window.__noteDebug = Array.prototype.map.call(notes, function(n){
     return {
-      text: n.textContent.slice(0, 30),
+      text: n.textContent.slice(0, 24),
       hasMore: !!n.querySelector('.note-more'),
+      lines: n.dataset.lines,
       h: n.scrollHeight
     };
   });
