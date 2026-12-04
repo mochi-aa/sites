@@ -2,7 +2,7 @@
  * 策略：页面与静态资源走「网络优先、失败回缓存」，保证更新能及时生效；
  * 余额查询等跨域 API 请求一律直连、不缓存、不拦截。
  */
-const CACHE = 'sites-panel-v21';
+const CACHE = 'sites-panel-v22';
 const ASSETS = [
   './',
   './index.html',
