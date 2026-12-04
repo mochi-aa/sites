@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-skin="wabi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#c4a6bc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -356,7 +356,9 @@ border:1px solid rgba(255,255,255,.7);
   width:100%;padding:0 44px 0 16px;
   height:48px;
   border-radius:var(--r-btn);border:var(--border);
-  background:var(--surface);color:var(--text);font-size:14px;
+  background:var(--surface);color:var(--text);
+  /* 必须 >=16px，否则 iOS 聚焦时会放大整页 */
+  font-size:16px;
   outline:none;box-shadow:var(--shadow);
   box-sizing:border-box;
 }
@@ -420,6 +422,9 @@ border:1px solid rgba(255,255,255,.7);
   box-shadow:var(--tab-shadow);
   position:relative;z-index:2;
   transition:all var(--dur) var(--ease);
+  /* 滚动区上下 padding 不对称（6 上 / 12 下），标签因此偏上 3px；
+     这里把加号同步上移，让两者的垂直中心对齐 */
+  margin-bottom:6px;
 }
 .tab-add:active{transform:scale(.94);background:var(--surface)}
 /* 液态玻璃：跟其它控件一致的白色玻璃小圆 */
@@ -472,14 +477,15 @@ border:1px solid rgba(255,255,255,.7);
 @media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:330px){.grid{grid-template-columns:1fr}}
 
-/* 卡片：16:9 横版，内容从上往下排 */
+/* 卡片：min-height 给出 16:9 的基准高度，备注多行时自动撑高 */
 .card{
   background:var(--surface);border:var(--border);border-radius:var(--r-card);
   box-shadow:var(--shadow);padding:8px 10px 9px;
   display:flex;flex-direction:column;justify-content:flex-start;
+  /* 用 aspect-ratio 定基准比例，同时允许内容把卡片撑高 */
   aspect-ratio:16 / 9;
+  height:auto;
   gap:0;
-  min-height:0;
   transition:box-shadow var(--dur) var(--ease), transform .15s var(--ease);
   position:relative;overflow:hidden;
   touch-action:manipulation;
@@ -515,8 +521,11 @@ border:1px solid rgba(255,255,255,.7);
 /* 备注：有备注才占一行；没有就完全收起，避免空旷 */
 .card-note{
   font-size:10.5px;color:var(--muted);line-height:1.4;
-  flex:none;height:15px;margin-bottom:0;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  /* 允许多行：最多 4 行，超出才省略 */
+  flex:0 0 auto;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;
+  overflow:hidden;overflow-wrap:anywhere;word-break:break-word;
+  margin-bottom:6px;
 }
 .card-note.empty{display:none}
 
@@ -681,7 +690,9 @@ border:1px solid rgba(255,255,255,.92);
 .field input,.field select,.field textarea{
   width:100%;padding:11px 12px;border-radius:var(--r-btn);
   background:var(--surface);color:var(--text);
-  border:var(--border);outline:none;font-size:15px;
+  border:var(--border);outline:none;
+  /* 必须 >=16px：iOS 上输入框字号小于 16px 会在聚焦时自动放大页面 */
+  font-size:16px;
   box-shadow:var(--shadow);min-height:44px;
 }
 [data-skin="clay"] .field input,[data-skin="clay"] .field textarea,
@@ -1594,6 +1605,11 @@ function openModal(s){
   }).join('') + '<option value="__new__">＋ 新建分组…</option>';
   sel.value = s ? siteGroup(s) : DEFAULT_GROUP;
   if (!sel.value) sel.value = DEFAULT_GROUP;
+  // 每次打开都重置「新建分组」输入框，避免残留上一次的内容
+  const newInp = document.getElementById('fGroupNew');
+  newInp.value = '';
+  newInp.style.display = 'none';
+  document.getElementById('fGroupTip').textContent = '不选则归入默认分组。';
   maskEdit.classList.add('show');
 }
 document.getElementById('btnAdd').onclick = function(){ openModal(null); };
@@ -1629,6 +1645,10 @@ document.getElementById('btnSave').onclick = function(){
     const created = createGroup(document.getElementById('fGroupNew').value);
     if (!created.ok) { alert(created.msg); return; }
     groupName = String(document.getElementById('fGroupNew').value).trim();
+    // 新建成功后立刻收起输入框并清空，避免下次打开还带着上次的名字
+    document.getElementById('fGroupNew').value = '';
+    document.getElementById('fGroupNew').style.display = 'none';
+    document.getElementById('fGroupTip').textContent = '不选则归入默认分组。';
   }
   const data = {
     name: name, homeUrl: homeUrl,
