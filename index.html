@@ -1675,6 +1675,7 @@ function enterManage(){
 function exitManage(){
   managing = false;
   selected.clear();
+  suppressClick = false;
   clearDragTimer(); if (moveRaf){ cancelAnimationFrame(moveRaf); moveRaf = null; }
   stopAutoScroll(); unlockScroll();
   dragState = null;
@@ -1745,6 +1746,7 @@ grid.addEventListener('contextmenu', function(e){ if (e.target.closest('.card'))
 
 /* ---- 管理模式：长按浮起后拖动卡片调整顺序（桌面图标式） ---- */
 let dragState = null;
+let suppressClick = false;
 let dragTimer = null;
 let scrollRaf = null;
 let moveRaf = null;
@@ -1880,7 +1882,7 @@ grid.addEventListener('pointerdown', function(e){
   dragState = {
     id: card.dataset.card, el: card, placeholder: null,
     origRect: null, startX: e.clientX, startY: e.clientY,
-    armed: false, dragging: false, wasDragging: false, lastTarget: null
+    armed: false, dragging: false, wasDragging: false, moved: false, lastTarget: null
   };
   // 长按停留后才浮起进入拖拽；期间若明显移动则放弃长按，按普通点选处理
   dragTimer = setTimeout(function(){
@@ -1915,7 +1917,10 @@ document.addEventListener('pointermove', function(e){
   if (!dragState) return;
   lastPointer = { x: e.clientX, y: e.clientY };
   if (!dragState.armed){
-    if (Math.abs(e.clientX - dragState.startX) > 10 || Math.abs(e.clientY - dragState.startY) > 10) clearDragTimer();
+    if (Math.abs(e.clientX - dragState.startX) > 10 || Math.abs(e.clientY - dragState.startY) > 10){
+      dragState.moved = true;
+      clearDragTimer();
+    }
     return;
   }
   e.preventDefault();
@@ -1960,16 +1965,17 @@ function endDrag(){
     render();
   }
   el.classList.remove('touch-none');
-  // 纯短按（没抓起拖拽）：在 pointerup 直接完成点选，不依赖 click 是否在触屏上派生
-  const tapped = !dragState.armed && !wasDrag;
+  // 纯短按（没抓起拖拽、也没滑动过）：在 pointerup 直接完成点选，不依赖 click 是否在触屏上派生
+  const tapped = !dragState.armed && !wasDrag && !dragState.moved;
   dragState.armed = false;
   dragState.dragging = false;
   if (tapped && managing){
     const id = dragState.id;
     if (selected.has(id)) { selected.delete(id); buzz(8); } else { selected.add(id); buzz(15); }
-    dragState.justTapped = true;
+    suppressClick = true;   // 吞掉紧接着派生的 click，避免重复切换
     render();
   }
+  dragState = null;
 }
 function onDragCancel(){
   // 已抓起后被浏览器手势打断时，不仓促落位，等待真正松手
@@ -1984,7 +1990,7 @@ document.addEventListener('touchmove', function(e){
 }, { passive: false });
 
 grid.addEventListener('click', function(e){
-  if (dragState && dragState.justTapped) { dragState.justTapped = false; dragState = null; return; }
+  if (suppressClick){ suppressClick = false; return; }
   if (dragState && dragState.wasDragging) { dragState.wasDragging = false; dragState = null; return; }
   if (longPressed) { longPressed = false; return; }
 
