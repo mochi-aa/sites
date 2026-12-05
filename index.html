@@ -207,6 +207,12 @@ body{
 [data-skin="cottage"] body{
   background-image:url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%238b7355' fill-opacity='0.035'%3E%3Cpath d='M0 0h20v20H0zM20 20h20v20H20z'/%3E%3C/g%3E%3C/svg%3E");
 }
+/* Riso：暖新闻纸底 + 半调网点颗粒 */
+[data-skin="riso"] body{
+  background-color:#fffbf0;
+  background-image:radial-gradient(rgba(37,99,235,.07) 1px, transparent 1.5px);
+  background-size:14px 14px;
+}
 /* 液态玻璃：白底 + 粉/紫/薄荷雾状光斑 + 磨砂颗粒（参照参考图的毛玻璃） */
 [data-skin="liquid"] body{
   background-color:#f8f6f8;
@@ -272,8 +278,8 @@ button{border:none;background:none;cursor:pointer;color:inherit}
 
 .wrap{
   max-width:720px;margin:0 auto;
-  /* 底部留出固定页脚（两行）与悬浮按钮的空间 */
-  padding:calc(16px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom));
+  /* 底部留出悬浮按钮组的空间（按钮约 110px 高 + 边距） */
+  padding:calc(16px + env(safe-area-inset-top)) 14px calc(156px + env(safe-area-inset-bottom));
 }
 
 /* ===== 顶部排版、按钮与搜索栏统一定义在下方「顶部排版」区块 ===== */
@@ -486,9 +492,14 @@ border:1px solid rgba(255,255,255,.7);
   /* 两列布局下卡片宽 = (100vw - 两侧28 - 间距10) / 2，取 16:9 为最小高度 */
   min-height:calc((100vw - 38px) / 2 * 9 / 16);
   gap:0;
-  transition:box-shadow var(--dur) var(--ease), transform .15s var(--ease);
+  transition:box-shadow var(--dur) var(--ease), transform .15s var(--ease), opacity var(--dur) var(--ease);
   position:relative;overflow:hidden;
   touch-action:manipulation;
+}
+/* 长按进入管理：禁止系统弹出文本选择/复制菜单 */
+.card, .tab{
+  -webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;
 }
 @media(min-width:640px){
   /* 三列：宽 = (720 - 28 - 20) / 3 */
@@ -500,6 +511,19 @@ border:1px solid rgba(255,255,255,.7);
 }
 .card:active{transform:scale(.985)}
 .card.managing{outline:2px solid var(--accent);outline-offset:2px}
+.card.dragging{
+  z-index:30;transform:scale(1.08);opacity:1;
+  outline:2px solid var(--accent);touch-action:none;
+  box-shadow:0 18px 34px -12px rgba(0,0,0,.5);
+}
+.drag-placeholder{
+  flex:none;border:2px dashed var(--accent);border-radius:var(--r-card);
+  background:var(--surface);
+  background:color-mix(in srgb, var(--accent) 12%, transparent);
+  opacity:.85;
+}
+.card.touch-none{touch-action:none}
+.card.dragging *{pointer-events:none}
 
 /* 卡头：名字 + 编辑小按钮 + 灯 */
 .card-head{display:flex;align-items:center;gap:6px;flex:none;margin-bottom:12px}
@@ -590,6 +614,16 @@ border:1px solid rgba(255,255,255,.7);
 .card.managing .card-check{display:flex}
 .card.managing .card-check.on{background:var(--accent);border-color:var(--accent)}
 .card.managing .card-check.on::after{content:"";width:6px;height:10px;border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+/* 选中卡片本体高亮，与未选中拉开区分 */
+.card.managing.sel{
+  border-color:var(--accent);
+  box-shadow:0 0 0 2px var(--accent), var(--shadow);
+  background:var(--surface);
+  background:color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+/* 有选中项时，其余未选中卡片压暗，突出当前选中 */
+body.dim-others .card.managing:not(.sel){opacity:.3}
+body.dim-others .card.managing.sel{opacity:1}
 .card.managing .card-head{padding-left:24px}
 /* 管理模式下整张卡片只负责选中：入口不可点击、铅笔也禁用 */
 .card.managing .entry{pointer-events:none;opacity:.55}
@@ -614,12 +648,12 @@ border:1px solid rgba(255,255,255,.7);
 
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:52px 20px;font-size:13px;line-height:1.8}
 
-/* 页脚：长按提示 + 隐私说明，固定在页面最下方 */
+/* 页脚：固定在页面最底部；卡片底部留白由 .wrap 撑开，避免被压住 */
 .page-foot{
   position:fixed;left:0;right:0;bottom:0;z-index:15;
   padding:10px 16px calc(10px + env(safe-area-inset-bottom));
   text-align:center;
-  background:linear-gradient(to top, var(--bg) 55%, transparent);
+  background:linear-gradient(to top, var(--bg) 60%, transparent);
   pointer-events:none;
 }
 .page-foot .hint-tip{
@@ -632,16 +666,13 @@ border:1px solid rgba(255,255,255,.7);
   font-size:10px;color:var(--muted);opacity:.62;line-height:1.5;
 }
 [data-skin="liquid"] .page-foot{
-  background:linear-gradient(to top, rgba(248,246,248,.97) 55%, transparent);
+  background:linear-gradient(to top, rgba(248,246,248,.97) 60%, transparent);
 }
 
-/* 悬浮按钮组：一键签到在上，新增在下，同为圆形 */
-.fabs{
-  position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));
-  display:flex;flex-direction:column;align-items:center;gap:12px;z-index:20;
-}
-/* 一键签到：比添加按钮略大一圈，容纳图标 + 文字 */
+/* 悬浮按钮：一键签到在左下，新增在右下，同一水平线齐平 */
+.fabs{position:static}
 .fab2{
+  position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;
   width:58px;height:58px;border-radius:50%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:2px;
@@ -650,7 +681,6 @@ border:1px solid rgba(255,255,255,.7);
   transition:transform .15s var(--ease), box-shadow var(--dur) var(--ease);
   padding:0;
 }
-/* 对勾缩小到 15px，给文字让位 */
 .fab2 svg{width:15px;height:15px;display:block;flex:none}
 /* 「一键签到」10px，字距略收 */
 .fab2 .fab2-txt{
@@ -689,9 +719,10 @@ border:1px solid rgba(255,255,255,.92);
 .mode-item .mi-d{font-size:11px;color:var(--muted);line-height:1.55}
 .mode-item.recommended .mi-ico{background:var(--accent);color:var(--accent-ink)}
 
-/* 悬浮按钮（添加）：在 .fabs 容器内排列，不再单独 fixed，避免与一键签到重叠 */
+/* 悬浮按钮（新增）：固定右下，与左下的一键签到齐平 */
 .fab{
-  width:54px;height:54px;border-radius:50%;
+  position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;
+  width:58px;height:58px;border-radius:50%;
   background:var(--accent);color:var(--accent-ink);
   display:flex;align-items:center;justify-content:center;
   box-shadow:0 6px 20px rgba(0,0,0,.16);
@@ -731,6 +762,36 @@ border:1px solid rgba(255,255,255,.92);
 }
 [data-skin="clay"] .field input,[data-skin="clay"] .field textarea,
 [data-skin="neu"] .field input,[data-skin="neu"] .field textarea{box-shadow:var(--field-shadow)}
+/* 新拟态：仅单选、下拉、分组行、小按钮补浅灰描边，其余保持拟态阴影不加边框 */
+[data-skin="neu"] .radio-row label,
+[data-skin="neu"] .field select,
+[data-skin="neu"] .gm-row,
+[data-skin="neu"] .mini-btn,
+[data-skin="neu"] .add-btn{border:1px solid #c6cdd8}
+
+/* ===== 各皮肤按压反馈（贴合各自材质语言） ===== */
+/* 粘土：选中只弹性弹一下随即恢复，不做持续按压变形，避免拖拽时底下标签跟着缩放 */
+[data-skin="clay"] .card:active,
+[data-skin="clay"] .entry:active,
+[data-skin="clay"] .tab:active{transform:none}
+[data-skin="clay"] .card.managing.sel{animation:clayPop .34s cubic-bezier(.34,1.56,.64,1)}
+@keyframes clayPop{
+  0%{transform:scale(1)}
+  35%{transform:scale(1.07)}
+  70%{transform:scale(.98)}
+  100%{transform:scale(1)}
+}
+/* Riso：硬边错位套印阴影，机械线性，不做弹性缩放 */
+[data-skin="riso"] .card:active{transform:none;box-shadow:2px 2px 0 var(--ink-blue), -2px -2px 0 var(--ink-pink)}
+[data-skin="riso"] .entry:active{transform:none}
+/* 新拟态：按压翻成凹陷内阴影 */
+[data-skin="neu"] .card:active{transform:none;box-shadow:var(--shadow-press)}
+/* 液态玻璃：轻微下沉，高光收窄 */
+[data-skin="liquid"] .card:active{transform:scale(.98);box-shadow:var(--shadow-press)}
+/* 镭射箔：按压膜面压暗一点 */
+[data-skin="foil"] .card:active{transform:scale(.985);filter:brightness(.92)}
+/* 侘寂：不弹跳，仅降透明度 */
+[data-skin="wabi"] .card:active{transform:none;opacity:.86}
 .field input:focus,.field select:focus,.field textarea:focus{box-shadow:0 0 0 2px var(--accent)}
 .field textarea{resize:vertical;min-height:56px;line-height:1.6}
 .field .tip{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.6}
@@ -817,8 +878,54 @@ border:1px solid rgba(255,255,255,.92);
 .mini-btn:active{opacity:.55}
 .mini-btn.ok{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 
+/* ===== 多密钥列表 ===== */
+.key-list{display:flex;flex-direction:column;gap:9px;margin-bottom:9px}
+.field-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.field-head label{margin-bottom:0}
+.add-btn{
+  flex:none;padding:5px 8px;border-radius:calc(var(--r-btn) - 2px);
+  border:1px solid var(--line);background:var(--bg);color:var(--text);
+  font-size:10.5px;line-height:1;font-weight:600;min-height:26px;transition:all var(--dur) var(--ease);
+}
+.add-btn:active{opacity:.55}
+.key-row{display:flex;gap:7px;align-items:center}
+.key-row .key-note{
+  flex:none;width:82px;padding:10px 10px;border-radius:var(--r-btn);
+  background:var(--surface);color:var(--text);border:var(--border);outline:none;
+  font-size:13px;min-height:44px;
+}
+.key-row .key-val{
+  flex:1;min-width:0;padding:10px 12px;border-radius:var(--r-btn);
+  background:var(--surface);color:var(--text);border:var(--border);outline:none;
+  font-size:14px;min-height:44px;
+}
+.key-row .mini-btn.del{color:var(--danger)}
+
+/* ===== 分组管理弹窗 ===== */
+.gm-list{display:flex;flex-direction:column;gap:10px}
+.gm-row{
+  display:flex;align-items:center;gap:10px;
+  background:var(--surface);border:var(--border);border-radius:var(--r-btn);
+  padding:10px 12px;
+}
+.gm-row .gm-name{flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-row .gm-count{font-size:11px;color:var(--muted);font-weight:400;margin-left:5px}
+.gm-row .gm-ops{display:flex;gap:6px;flex:none}
+.gm-row .gm-ops .mini-btn.del{color:var(--danger)}
+.gm-row input.gm-input{
+  flex:1;min-width:0;padding:8px 10px;border-radius:calc(var(--r-btn) - 2px);
+  background:var(--bg);color:var(--text);border:var(--border);outline:none;font-size:15px;min-height:38px;
+}
+.gm-empty{font-size:12.5px;color:var(--muted);text-align:center;padding:18px 0}
+
 .modal-actions{display:flex;gap:9px;margin-top:16px}
 .modal-actions button{flex:1;padding:12px;border-radius:var(--r-btn);font-size:14.5px;font-weight:700;min-height:46px}
+/* 二次确认弹窗：紧凑小尺寸 */
+#maskConfirm .modal{max-width:300px;padding:14px 14px;border-radius:16px}
+#maskConfirm .modal h2{font-size:15px;margin-bottom:9px}
+#maskConfirm .field{padding:0}
+#maskConfirm .modal-actions{margin-top:12px;gap:8px}
+#maskConfirm .modal-actions button{min-height:38px;padding:9px 10px;font-size:13px}
 .btn-ghost{background:var(--surface);border:var(--border);color:var(--text);box-shadow:var(--shadow)}
 .btn-main{background:var(--accent);color:var(--accent-ink)}
 
@@ -926,17 +1033,17 @@ border:1px solid rgba(255,255,255,.92);
   </div>
 
   <div class="grid" id="grid"></div>
-</div>
 
-<div class="page-foot">
-  <div class="hint-tip">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M9 11V6a2 2 0 1 1 4 0v5"/><path d="M13 11V7a2 2 0 1 1 4 0v7"/>
-      <path d="M17 11v-2a2 2 0 1 1 4 0v6a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-4a2 2 0 1 1 4 0"/>
-    </svg>
-    <span>长按卡片可批量管理站点</span>
+  <div class="page-foot">
+    <div class="hint-tip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 11V6a2 2 0 1 1 4 0v5"/><path d="M13 11V7a2 2 0 1 1 4 0v7"/>
+        <path d="M17 11v-2a2 2 0 1 1 4 0v6a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-4a2 2 0 1 1 4 0"/>
+      </svg>
+      <span>长按卡片可批量管理站点</span>
+    </div>
+    <div class="foot">数据只保存在本机浏览器，不会上传到任何服务器</div>
   </div>
-  <div class="foot">数据只保存在本机浏览器，不会上传到任何服务器</div>
 </div>
 
 <div class="fabs">
@@ -968,9 +1075,12 @@ border:1px solid rgba(255,255,255,.92);
       <input id="fApiUrl" placeholder="https://example.com/v1" inputmode="url" autocomplete="off">
     </div>
     <div class="field">
-      <label>API 密钥</label>
-      <input id="fApiKey" placeholder="sk-..." autocomplete="off" spellcheck="false">
-      <div class="tip">卡片上不显示，详情里遮码显示，只能通过复制获取完整值。</div>
+      <div class="field-head">
+        <label>API 密钥</label>
+        <button type="button" class="add-btn" id="fKeyAdd">＋ 添加</button>
+      </div>
+      <div class="key-list" id="fKeyList"></div>
+      <div class="tip">卡片上不显示，详情里遮码显示，只能通过复制获取完整值；可添加多个并分别备注用途。</div>
     </div>
     <div class="field">
       <label>是否有签到 *</label>
@@ -985,10 +1095,6 @@ border:1px solid rgba(255,255,255,.92);
       <input id="fGroupNew" placeholder="输入新分组名称" maxlength="10" autocomplete="off"
              style="display:none;margin-top:8px">
       <div class="tip" id="fGroupTip">不选则归入默认分组。</div>
-    </div>
-    <div class="field">
-      <label>控制台地址（选填）</label>
-      <input id="fConsole" placeholder="留空自动补全" inputmode="url" autocomplete="off">
     </div>
     <div class="field">
       <label>模型广场地址（选填）</label>
@@ -1066,6 +1172,29 @@ border:1px solid rgba(255,255,255,.92);
   </div>
 </div>
 
+<!-- 分组管理（长按分组标签打开） -->
+<div class="mask" id="maskGroupMgr">
+  <div class="modal">
+    <h2>管理分组</h2>
+    <div class="gm-list" id="gmList"></div>
+    <div class="modal-actions">
+      <button class="btn-main" id="gmClose">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 二次确认弹窗 -->
+<div class="mask" id="maskConfirm">
+  <div class="modal">
+    <h2 id="cfTitle">确认操作</h2>
+    <div class="field"><div id="cfMsg" style="font-size:13px;color:var(--text);line-height:1.7"></div></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="cfCancel">取消</button>
+      <button class="btn-main" id="cfOk">确认删除</button>
+    </div>
+  </div>
+</div>
+
 <!-- 皮肤 -->
 <div class="mask" id="maskSkin">
   <div class="modal">
@@ -1115,9 +1244,11 @@ const maskEdit = document.getElementById('maskEdit');
 const maskDetail = document.getElementById('maskDetail');
 const maskSkin = document.getElementById('maskSkin');
 const maskGroup = document.getElementById('maskGroup');
+const maskGroupMgr = document.getElementById('maskGroupMgr');
+const maskConfirm = document.getElementById('maskConfirm');
 const maskCheckin = document.getElementById('maskCheckin');
 const mgrbar = document.getElementById('mgrbar');
-const ALL_MASKS = [maskEdit, maskDetail, maskSkin, maskGroup, maskCheckin];
+const ALL_MASKS = [maskEdit, maskDetail, maskSkin, maskGroup, maskGroupMgr, maskConfirm, maskCheckin];
 
 function uid(){ return 's_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
 
@@ -1145,12 +1276,19 @@ function siteGroup(s){
 
 function normalizeSite(s){
   s = s || {};
+  let apiKeys = Array.isArray(s.apiKeys) ? s.apiKeys.map(function(k){
+    return { key: String((k && k.key) || '').trim(), note: String((k && k.note) || '').trim() };
+  }).filter(function(k){ return k.key; }) : [];
+  if (!apiKeys.length && s.apiKey) {
+    apiKeys = [{ key: String(s.apiKey).trim(), note: '' }];
+  }
   return {
     id: s.id || uid(),
     name: s.name || '未命名',
     homeUrl: s.homeUrl || '',
     apiUrl: s.apiUrl || '',
-    apiKey: s.apiKey || '',
+    apiKey: apiKeys[0] ? apiKeys[0].key : '',
+    apiKeys: apiKeys,
     consoleUrl: s.consoleUrl || '',
     marketUrl: s.marketUrl || '',
     checkinUrl: s.checkinUrl || '',
@@ -1356,9 +1494,12 @@ function renderTabs(){
   // 分组追加到滚动区末尾（＋ 已在滚动区外，不会再被挤走）
   allGroups().forEach(function(g){
     const count = sites.filter(function(s){ return siteGroup(s) === g; }).length;
+    // 空分组不显示标签；若当前正停在被隐藏的分组上，回退到全部
+    if (count === 0) {
+      if (filter === 'group:' + g) filter = 'all';
+      return;
+    }
     const isActive = filter === 'group:' + g;
-    // 空分组且不是当前筛选 → 不显示
-    if (count === 0 && !isActive) return;
     const b = document.createElement('button');
     b.className = 'tab group' + (isActive ? ' active' : '');
     b.dataset.f = 'group:' + g;
@@ -1389,6 +1530,9 @@ function render(){
   }
   renderStats();
   renderTabs();
+  // 没有待签到站点时隐藏一键签到钮，避免遮挡最后一行卡片
+  const fab2Btn = document.getElementById('btnCheckinAll');
+  if (fab2Btn) fab2Btn.style.display = pendingCheckinSites().length ? '' : 'none';
   const list = visibleSites();
   if (!list.length) {
     const hint = sites.length === 0 ? '还没有站点，点右下角按钮新增'
@@ -1492,7 +1636,7 @@ function cardHTML(s){
     : '<a class="entry' + (checked ? ' done' : '') + (pending ? ' confirm' : '') + '"' + actionAttrs + '>' + actionText + '</a>';
 
   return '' +
-  '<div class="card' + (managing ? ' managing' : '') + '" data-card="' + s.id + '">' +
+  '<div class="card' + (managing ? ' managing' : '') + (isSel ? ' sel' : '') + '" data-card="' + s.id + '">' +
     '<div class="card-check' + (isSel ? ' on' : '') + '" data-check="' + s.id + '"></div>' +
     '<div class="card-head">' +
       '<div class="site-name">' + esc(s.name) + '</div>' +
@@ -1512,6 +1656,7 @@ function cardHTML(s){
 
 function renderMgrbar(){
   mgrbar.classList.toggle('show', managing);
+  document.body.classList.toggle('dim-others', managing && selected.size > 0);
   if (!managing) return;
   document.getElementById('mgrSub').textContent = '已选 ' + selected.size + ' 项';
   const vis = visibleSites();
@@ -1525,11 +1670,14 @@ function enterManage(){
   managing = true;
   selected.clear();
   render();
-  toast('已进入管理模式');
+  toast('管理模式：点选卡片，可拖动调整顺序');
 }
 function exitManage(){
   managing = false;
   selected.clear();
+  clearDragTimer(); if (moveRaf){ cancelAnimationFrame(moveRaf); moveRaf = null; }
+  stopAutoScroll(); unlockScroll();
+  dragState = null;
   render();
 }
 
@@ -1542,13 +1690,24 @@ function openDetail(id){
   document.getElementById('dName').textContent = s.name;
 
   const rows = [];
-  rows.push(drow('网址', '<a href="' + esc(safeUrl(s.homeUrl) || '#') + '" target="_blank" rel="noopener">' + esc(s.homeUrl || '未填写') + '</a>'));
+  rows.push(drow('网址', s.homeUrl
+    ? '<span class="v">' + esc(s.homeUrl) + '</span><button class="mini-btn" data-copy="homeUrl">复制</button>'
+    : '<span class="v none">未填写</span>'));
   rows.push(drow('API', s.apiUrl
     ? '<span class="v">' + esc(s.apiUrl) + '</span><button class="mini-btn" data-copy="apiUrl">复制</button>'
     : '<span class="v none">未填写</span>'));
-  rows.push(drow('密钥', s.apiKey
-    ? '<span class="v mono">' + esc(maskKey(s.apiKey)) + '</span><button class="mini-btn" data-copy="apiKey">复制</button>'
-    : '<span class="v none">未填写</span>'));
+  const keys = (s.apiKeys && s.apiKeys.length) ? s.apiKeys
+    : (s.apiKey ? [{ key: s.apiKey, note: '' }] : []);
+  if (keys.length) {
+    keys.forEach(function(k, i){
+      const label = k.note ? '密钥·' + k.note : '密钥';
+      rows.push(drow(label,
+        '<span class="v mono">' + esc(maskKey(k.key)) + '</span>' +
+        '<button class="mini-btn" data-copy-key="' + i + '">复制</button>'));
+    });
+  } else {
+    rows.push(drow('密钥', '<span class="v none">未填写</span>'));
+  }
   if (s.note) rows.push(drow('备注', '<span class="v" style="font-family:inherit;white-space:normal">' + esc(s.note) + '</span>'));
   if (s.lastCheckin) rows.push(drow('签到', '<span class="v" style="font-family:inherit">' + esc(s.lastCheckin) + '</span>'));
   document.getElementById('dList').innerHTML = rows.join('');
@@ -1569,6 +1728,7 @@ grid.addEventListener('pointerdown', function(e){
   const card = e.target.closest('.card[data-card]');
   if (!card) return;
   if (e.target.closest('a,button')) { pressTarget = null; return; }
+  if (managing) return;   // 管理模式下长按由拖拽逻辑处理
   pressTarget = { x: e.clientX, y: e.clientY };
   longPressed = false;
   pressTimer = setTimeout(function(){ longPressed = true; enterManage(); }, LONG_PRESS);
@@ -1583,7 +1743,249 @@ grid.addEventListener('pointercancel', cancelPress);
 grid.addEventListener('pointerleave', cancelPress);
 grid.addEventListener('contextmenu', function(e){ if (e.target.closest('.card')) e.preventDefault(); });
 
+/* ---- 管理模式：长按浮起后拖动卡片调整顺序（桌面图标式） ---- */
+let dragState = null;
+let dragTimer = null;
+let scrollRaf = null;
+let moveRaf = null;
+let lastPointer = null;
+let edgeEnterAt = 0;
+const DRAG_ARM = 450;   // 按住多久进入拖拽
+const EDGE = 48;        // 上下边缘自动滚动阈值(px)
+const EDGE_DELAY = 160; // 进入边缘后停留多久才开始滚(ms)
+
+function clearDragTimer(){ if (dragTimer){ clearTimeout(dragTimer); dragTimer = null; } }
+
+// 振动反馈：选中偏强、取消偏弱；不支持振动的环境静默忽略
+function buzz(pattern){
+  if (!navigator.vibrate) return;
+  try { navigator.vibrate(pattern); } catch(e){}
+}
+
+// 拖拽期间锁定页面原生滚动（程序内 scrollBy 仍可用作边缘自动滚动）
+function lockScroll(){
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+}
+function unlockScroll(){
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
+}
+
+function startAutoScroll(){
+  stopAutoScroll();
+  const step = function(){
+    if (!dragState || !dragState.armed) return;
+    if (lastPointer){
+      const h = window.innerHeight;
+      const nearTop = lastPointer.y < EDGE;
+      const nearBottom = lastPointer.y > h - EDGE;
+      if (nearTop || nearBottom){
+        if (!edgeEnterAt) edgeEnterAt = Date.now();
+        // 延迟满足后再低速滚动，避免擦边就乱滑
+        if (Date.now() - edgeEnterAt > EDGE_DELAY){
+          if (nearTop){
+            const k = (EDGE - lastPointer.y) / EDGE;
+            window.scrollBy(0, -Math.ceil(2 + k * 4));
+          } else {
+            const k = (lastPointer.y - (h - EDGE)) / EDGE;
+            window.scrollBy(0, Math.ceil(2 + k * 4));
+          }
+        }
+      } else {
+        edgeEnterAt = 0;
+      }
+    }
+    scrollRaf = requestAnimationFrame(step);
+  };
+  scrollRaf = requestAnimationFrame(step);
+}
+function stopAutoScroll(){
+  if (scrollRaf){ cancelAnimationFrame(scrollRaf); scrollRaf = null; }
+  edgeEnterAt = 0;
+}
+
+function getDragAfterElement(x, y){
+  const els = Array.prototype.slice.call(grid.querySelectorAll('.card')).filter(function(el){
+    return el !== dragState.el && !el.classList.contains('dragging');
+  });
+  if (!els.length) return null;
+
+  const HIT = 8; // 矩形命中边距(px)
+  // 1) 矩形命中：指针落在某张卡片内（含边距），直接以它为目标，避免对角卡片间反复横跳
+  let inside = null;
+  for (let i = 0; i < els.length; i++){
+    const r = els[i].getBoundingClientRect();
+    if (x >= r.left - HIT && x <= r.right + HIT && y >= r.top - HIT && y <= r.bottom + HIT){
+      inside = els[i]; break;
+    }
+  }
+
+  let target;
+  if (inside){
+    target = inside;
+  } else {
+    // 2) 落在夹缝/空位：先按垂直中线定位到最近的一行，同行多张再按 x 选左右卡片
+    let bestY = Infinity; const row = [];
+    els.forEach(function(el){
+      const r = el.getBoundingClientRect();
+      const cy = r.top + r.height / 2;
+      const d = Math.abs(y - cy);
+      if (d < bestY - 6){ bestY = d; row.length = 0; row.push(el); }
+      else if (d <= bestY + 6){ row.push(el); }
+    });
+    if (row.length === 1){ target = row[0]; }
+    else {
+      let bestX = Infinity;
+      row.forEach(function(el){
+        const r = el.getBoundingClientRect();
+        const d = Math.abs(x - (r.left + r.width / 2));
+        if (d < bestX){ bestX = d; target = el; }
+      });
+    }
+  }
+
+  dragState.lastTarget = target;
+
+  // 3) 在目标卡片内按主轴定前后：水平偏移大按左右，否则按上下
+  const r = target.getBoundingClientRect();
+  const midX = r.left + r.width / 2, midY = r.top + r.height / 2;
+  const dx = x - midX, dy = y - midY;
+  const after = Math.abs(dx) > Math.abs(dy) ? (dx > 0) : (dy > 0);
+  if (!after) return target;
+  // 取下一个真实卡片，跳过占位槽自身（否则会被误判成插到末尾）
+  let n = target.nextElementSibling;
+  while (n && n.classList.contains('drag-placeholder')) n = n.nextElementSibling;
+  return n;
+}
+
+function reorderSites(orderIds){
+  const visSet = new Set(orderIds);
+  const ordered = orderIds
+    .map(function(id){ return sites.find(function(s){ return s.id === id; }); })
+    .filter(Boolean);
+  const it = ordered[Symbol.iterator]();
+  sites = sites.map(function(s){ return visSet.has(s.id) ? it.next().value : s; });
+  saveSites();
+}
+
+grid.addEventListener('pointerdown', function(e){
+  if (!managing) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const card = e.target.closest('.card[data-card]');
+  if (!card || e.target.closest('button')) return;
+  clearDragTimer();
+  lastPointer = { x: e.clientX, y: e.clientY };
+  card.classList.add('touch-none');
+  dragState = {
+    id: card.dataset.card, el: card, placeholder: null,
+    origRect: null, startX: e.clientX, startY: e.clientY,
+    armed: false, dragging: false, wasDragging: false, lastTarget: null
+  };
+  // 长按停留后才浮起进入拖拽；期间若明显移动则放弃长按，按普通点选处理
+  dragTimer = setTimeout(function(){
+    if (!dragState) return;
+    const el = dragState.el;
+    const rect = el.getBoundingClientRect();
+    dragState.origRect = rect;
+    // 原位置留占位槽，指示最终落点
+    const ph = document.createElement('div');
+    ph.className = 'drag-placeholder';
+    ph.style.width = rect.width + 'px';
+    ph.style.height = rect.height + 'px';
+    el.parentNode.insertBefore(ph, el);
+    dragState.placeholder = ph;
+    // 浮起卡片改为 fixed 跟随手指
+    el.style.position = 'fixed';
+    el.style.left = rect.left + 'px';
+    el.style.top = rect.top + 'px';
+    el.style.width = rect.width + 'px';
+    dragState.armed = true;
+    dragState.dragging = true;
+    dragState.wasDragging = true;
+    el.classList.add('dragging');
+    lockScroll();
+    buzz(12);
+    startAutoScroll();
+    try { el.setPointerCapture(e.pointerId); } catch(err){}
+  }, DRAG_ARM);
+});
+
+document.addEventListener('pointermove', function(e){
+  if (!dragState) return;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  if (!dragState.armed){
+    if (Math.abs(e.clientX - dragState.startX) > 10 || Math.abs(e.clientY - dragState.startY) > 10) clearDragTimer();
+    return;
+  }
+  e.preventDefault();
+  if (moveRaf) return;   // 一帧只处理一次，避免高频重排导致其他卡片闪烁
+  moveRaf = requestAnimationFrame(function(){
+    moveRaf = null;
+    if (!dragState || !dragState.armed) return;
+    const el = dragState.el, rect = dragState.origRect;
+    // 浮起卡片跟随指针
+    el.style.left = (lastPointer.x - rect.width / 2) + 'px';
+    el.style.top = (lastPointer.y - rect.height / 2) + 'px';
+    // 占位槽移动到目标落点；参照未变就不重复搬动 DOM
+    let after = getDragAfterElement(lastPointer.x, lastPointer.y);
+    if (after === dragState.placeholder) after = null;
+    if (after !== dragState.lastAfter){
+      dragState.lastAfter = after;
+      if (after == null) grid.appendChild(dragState.placeholder);
+      else grid.insertBefore(dragState.placeholder, after);
+    }
+  });
+});
+
+function endDrag(){
+  if (!dragState) return;
+  clearDragTimer();
+  if (moveRaf){ cancelAnimationFrame(moveRaf); moveRaf = null; }
+  stopAutoScroll();
+  unlockScroll();
+  lastPointer = null;
+  const el = dragState.el, ph = dragState.placeholder;
+  const wasDrag = dragState.dragging;
+  if (wasDrag){
+    // 把卡片放回占位槽位置
+    if (ph && ph.parentNode) ph.parentNode.replaceChild(el, ph);
+    el.style.position = '';
+    el.style.left = '';
+    el.style.top = '';
+    el.style.width = '';
+    el.classList.remove('dragging');
+    const ids = Array.prototype.slice.call(grid.querySelectorAll('.card[data-card]')).map(function(n){ return n.dataset.card; });
+    reorderSites(ids);
+    render();
+  }
+  el.classList.remove('touch-none');
+  // 纯短按（没抓起拖拽）：在 pointerup 直接完成点选，不依赖 click 是否在触屏上派生
+  const tapped = !dragState.armed && !wasDrag;
+  dragState.armed = false;
+  dragState.dragging = false;
+  if (tapped && managing){
+    const id = dragState.id;
+    if (selected.has(id)) { selected.delete(id); buzz(8); } else { selected.add(id); buzz(15); }
+    dragState.justTapped = true;
+    render();
+  }
+}
+function onDragCancel(){
+  // 已抓起后被浏览器手势打断时，不仓促落位，等待真正松手
+  if (dragState && dragState.armed) return;
+  endDrag();
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', onDragCancel);
+// 拖拽期间拦截触摸滚动，避免页面被手指带跑
+document.addEventListener('touchmove', function(e){
+  if (dragState && dragState.armed) e.preventDefault();
+}, { passive: false });
+
 grid.addEventListener('click', function(e){
+  if (dragState && dragState.justTapped) { dragState.justTapped = false; dragState = null; return; }
+  if (dragState && dragState.wasDragging) { dragState.wasDragging = false; dragState = null; return; }
   if (longPressed) { longPressed = false; return; }
 
   // 管理模式：点卡片任何位置都只切换选中，不跳转、不编辑
@@ -1592,7 +1994,13 @@ grid.addEventListener('click', function(e){
     if (cardM) {
       e.preventDefault(); e.stopPropagation();
       const idM = cardM.dataset.card;
-      if (selected.has(idM)) selected.delete(idM); else selected.add(idM);
+      if (selected.has(idM)) {
+        selected.delete(idM);
+        buzz(8);
+      } else {
+        selected.add(idM);
+        buzz(15);
+      }
       render();
       return;
     }
@@ -1631,7 +2039,7 @@ grid.addEventListener('click', function(e){
   const id = card.dataset.card;
 
   if (managing) {
-    if (selected.has(id)) selected.delete(id); else selected.add(id);
+    if (selected.has(id)) { selected.delete(id); buzz(8); } else { selected.add(id); buzz(15); }
     render();
     return;
   }
@@ -1645,7 +2053,9 @@ function markChecked(s){
   toast('已记录：' + s.name);
 }
 
+let groupLongPressed = false;
 document.getElementById('tabs').addEventListener('click', function(e){
+  if (groupLongPressed) { groupLongPressed = false; return; }
   const t = e.target.closest('.tab');
   if (!t || !t.dataset.f) return;
   filter = t.dataset.f;
@@ -1658,10 +2068,22 @@ document.getElementById('searchInput').addEventListener('input', function(e){
 
 /* 详情弹窗内部 */
 document.getElementById('dList').addEventListener('click', function(e){
-  const cp = e.target.closest('[data-copy]');
-  if (!cp) return;
   const s = sites.find(function(x){ return x.id === detailId; });
   if (!s) return;
+  const cpKey = e.target.closest('[data-copy-key]');
+  if (cpKey) {
+    const k = (s.apiKeys || [])[Number(cpKey.dataset.copyKey)];
+    if (!k) return;
+    copyText(k.key).then(function(ok){
+      if (ok) {
+        cpKey.textContent = '已复制'; cpKey.classList.add('ok');
+        setTimeout(function(){ cpKey.textContent = '复制'; cpKey.classList.remove('ok'); }, 1400);
+      } else { toast('复制失败'); }
+    });
+    return;
+  }
+  const cp = e.target.closest('[data-copy]');
+  if (!cp) return;
   copyText(s[cp.dataset.copy]).then(function(ok){
     if (ok) {
       cp.textContent = '已复制'; cp.classList.add('ok');
@@ -1698,14 +2120,50 @@ function setKind(v){
     l.classList.toggle('on', on);
   });
 }
+
+/* ===== 多密钥列表 ===== */
+function keyRowHTML(note, key){
+  return '<div class="key-row">' +
+    '<input class="key-note" maxlength="20" placeholder="备注" autocomplete="off" value="' + esc(note || '') + '">' +
+    '<input class="key-val" placeholder="sk-..." autocomplete="off" spellcheck="false" value="' + esc(key || '') + '">' +
+    '<button type="button" class="mini-btn del" data-key-del>删除</button>' +
+  '</div>';
+}
+function renderKeyList(keys){
+  const list = document.getElementById('fKeyList');
+  const arr = (keys && keys.length) ? keys : [{ key:'', note:'' }];
+  list.innerHTML = arr.map(function(k){ return keyRowHTML(k.note, k.key); }).join('');
+}
+function collectKeys(){
+  return Array.prototype.map.call(document.querySelectorAll('#fKeyList .key-row'), function(row){
+    return {
+      note: row.querySelector('.key-note').value.trim(),
+      key: row.querySelector('.key-val').value.trim()
+    };
+  }).filter(function(k){ return k.key; });
+}
+document.getElementById('fKeyAdd').onclick = function(){
+  document.getElementById('fKeyList').insertAdjacentHTML('beforeend', keyRowHTML('', ''));
+};
+document.getElementById('fKeyList').addEventListener('click', function(e){
+  const del = e.target.closest('[data-key-del]');
+  if (!del) return;
+  const row = del.closest('.key-row');
+  const rows = document.querySelectorAll('#fKeyList .key-row');
+  if (rows.length <= 1) {
+    row.querySelector('.key-val').value = '';
+    row.querySelector('.key-note').value = '';
+    return;
+  }
+  row.remove();
+});
 function openModal(s){
   editingId = s ? s.id : null;
   document.getElementById('modalTitle').textContent = s ? '编辑站点' : '新增站点';
   document.getElementById('fName').value = s ? s.name : '';
   document.getElementById('fHome').value = s ? s.homeUrl : '';
   document.getElementById('fApiUrl').value = s ? s.apiUrl : '';
-  document.getElementById('fApiKey').value = s ? s.apiKey : '';
-  document.getElementById('fConsole').value = s ? s.consoleUrl : '';
+  renderKeyList(s ? s.apiKeys : []);
   document.getElementById('fMarket').value = s ? s.marketUrl : '';
   document.getElementById('fCheckin').value = s ? s.checkinUrl : '';
   document.getElementById('fNote').value = s ? s.note : '';
@@ -1762,11 +2220,12 @@ document.getElementById('btnSave').onclick = function(){
     document.getElementById('fGroupNew').style.display = 'none';
     document.getElementById('fGroupTip').textContent = '不选则归入默认分组。';
   }
+  const apiKeys = collectKeys();
   const data = {
     name: name, homeUrl: homeUrl,
     apiUrl: document.getElementById('fApiUrl').value.trim(),
-    apiKey: document.getElementById('fApiKey').value.trim(),
-    consoleUrl: document.getElementById('fConsole').value.trim(),
+    apiKeys: apiKeys,
+    apiKey: apiKeys[0] ? apiKeys[0].key : '',
     marketUrl: document.getElementById('fMarket').value.trim(),
     checkinUrl: document.getElementById('fCheckin').value.trim(),
     note: document.getElementById('fNote').value.trim(),
@@ -1895,6 +2354,22 @@ function deleteGroup(name){
   if (filter === 'group:' + name) filter = 'all';
   return true;
 }
+function renameGroup(oldName, newName){
+  const v = String(newName || '').trim();
+  if (!v) return { ok:false, msg:'请输入分组名称' };
+  if (v.length > 10) return { ok:false, msg:'分组名最长 10 个字' };
+  if (oldName === DEFAULT_GROUP) return { ok:false, msg:'默认分组不可改名' };
+  if (v === oldName) return { ok:true, msg:'未修改' };
+  if (allGroups().indexOf(v) >= 0) return { ok:false, msg:'分组「' + v + '」已存在' };
+  const i = groups.indexOf(oldName);
+  if (i < 0) return { ok:false, msg:'分组不存在' };
+  groups[i] = v;
+  saveGroups();
+  sites.forEach(function(s){ if (siteGroup(s) === oldName) s.group = v; });
+  saveSites();
+  if (filter === 'group:' + oldName) filter = 'group:' + v;
+  return { ok:true, msg:'已改名为：' + v };
+}
 document.getElementById('btnAddGroup').onclick = openGroupModal;
 document.getElementById('groupCancel').onclick = function(){ maskGroup.classList.remove('show'); };
 document.getElementById('groupSave').onclick = function(){
@@ -1907,24 +2382,123 @@ document.getElementById('groupSave').onclick = function(){
 document.getElementById('fGroupName').addEventListener('keydown', function(e){
   if (e.key === 'Enter') document.getElementById('groupSave').click();
 });
-// 长按分组标签可删除
+/* 长按分组标签 → 打开分组管理弹窗 */
+let gmEditing = null;   // 正在重命名的分组名
 (function(){
   let t = null;
   const tabsEl = document.getElementById('tabs');
   tabsEl.addEventListener('pointerdown', function(e){
-    const g = e.target.closest('.tab.group');
-    if (!g) return;
+    const g = e.target.closest('.tab');
+    if (!g || g.classList.contains('tab-add')) return;
+    groupLongPressed = false;
     t = setTimeout(function(){
-      const name = g.dataset.group;
-      if (confirm('删除分组「' + name + '」？该组站点会移回默认分组。')) {
-        if (deleteGroup(name)) { toast('已删除分组：' + name); render(); }
-      }
+      groupLongPressed = true;
+      gmEditing = null;
+      openGroupMgr();
     }, LONG_PRESS);
+  });
+  tabsEl.addEventListener('contextmenu', function(e){
+    if (e.target.closest('.tab')) e.preventDefault();
   });
   ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
     tabsEl.addEventListener(ev, function(){ if (t) { clearTimeout(t); t = null; } });
   });
 })();
+
+function groupCount(name){
+  return sites.filter(function(s){ return siteGroup(s) === name; }).length;
+}
+function renderGroupMgr(){
+  const list = document.getElementById('gmList');
+  const rows = allGroups().map(function(g){
+    const count = groupCount(g);
+    if (g === DEFAULT_GROUP) {
+      return '<div class="gm-row">' +
+        '<div class="gm-name">' + esc(g) + '<span class="gm-count">' + count + '</span></div>' +
+        '<div class="gm-ops"><span class="mini-btn" style="opacity:.4">默认</span></div>' +
+      '</div>';
+    }
+    if (gmEditing === g) {
+      return '<div class="gm-row">' +
+        '<input class="gm-input" id="gmInput" maxlength="10" autocomplete="off" value="' + esc(g) + '">' +
+        '<div class="gm-ops">' +
+          '<button class="mini-btn ok" data-op="save" data-g="' + esc(g) + '">保存</button>' +
+          '<button class="mini-btn" data-op="cancel">取消</button>' +
+        '</div></div>';
+    }
+    return '<div class="gm-row">' +
+      '<div class="gm-name">' + esc(g) + '<span class="gm-count">' + count + '</span></div>' +
+      '<div class="gm-ops">' +
+        '<button class="mini-btn" data-op="rename" data-g="' + esc(g) + '">重命名</button>' +
+        '<button class="mini-btn del" data-op="del" data-g="' + esc(g) + '">删除</button>' +
+      '</div></div>';
+  });
+  list.innerHTML = rows.join('') || '<div class="gm-empty">还没有自定义分组</div>';
+}
+function openGroupMgr(){
+  renderGroupMgr();
+  maskGroupMgr.classList.add('show');
+}
+document.getElementById('gmClose').onclick = function(){ maskGroupMgr.classList.remove('show'); };
+
+/* 二次确认弹窗（避免内置浏览器拦截系统 confirm） */
+let cfCallback = null;
+function openConfirm(title, msg, okText, cb){
+  document.getElementById('cfTitle').textContent = title || '确认操作';
+  document.getElementById('cfMsg').textContent = msg || '';
+  document.getElementById('cfOk').textContent = okText || '确认';
+  cfCallback = cb || null;
+  maskConfirm.classList.add('show');
+}
+document.getElementById('cfCancel').onclick = function(){
+  cfCallback = null;
+  maskConfirm.classList.remove('show');
+};
+document.getElementById('cfOk').onclick = function(){
+  maskConfirm.classList.remove('show');
+  if (cfCallback) { const cb = cfCallback; cfCallback = null; cb(); }
+};
+document.getElementById('gmList').addEventListener('click', function(e){
+  const btn = e.target.closest('[data-op]');
+  if (!btn) return;
+  const op = btn.dataset.op;
+  const name = btn.dataset.g;
+  if (op === 'rename') {
+    gmEditing = name;
+    renderGroupMgr();
+    const inp = document.getElementById('gmInput');
+    if (inp) { inp.focus(); inp.select(); }
+  } else if (op === 'cancel') {
+    gmEditing = null;
+    renderGroupMgr();
+  } else if (op === 'save') {
+    const inp = document.getElementById('gmInput');
+    const r = renameGroup(name, inp ? inp.value : '');
+    if (!r.ok) { alert(r.msg); return; }
+    gmEditing = null;
+    toast(r.msg);
+    render(); renderGroupMgr();
+  } else if (op === 'del') {
+    openConfirm(
+      '删除分组',
+      '删除分组「' + name + '」？该组下的站点会移回默认分组，此操作不可恢复。',
+      '确认删除',
+      function(){
+        if (deleteGroup(name)) {
+          gmEditing = null;
+          toast('已删除分组：' + name);
+          render(); renderGroupMgr();
+        }
+      }
+    );
+  }
+});
+document.getElementById('gmList').addEventListener('keydown', function(e){
+  if (e.key === 'Enter' && e.target.id === 'gmInput') {
+    const saveBtn = document.querySelector('#gmList [data-op="save"]');
+    if (saveBtn) saveBtn.click();
+  }
+});
 
 /* ---------------- 导出 / 导入 ---------------- */
 document.getElementById('btnExport').onclick = function(){
@@ -2064,7 +2638,9 @@ window.__panel = {
   setPending: function(id){ pendingCheckin = id; render(); },
   pending: function(){ return pendingCheckin; },
   allGroups: allGroups, groups: function(){ return groups; }, siteGroup: siteGroup,
-  createGroup: createGroup, deleteGroup: deleteGroup,
+  createGroup: createGroup, deleteGroup: deleteGroup, renameGroup: renameGroup,
+  reorderSites: reorderSites,
+  openGroupMgr: openGroupMgr,
   getFilter: function(){ return filter; }
 };
 })();
