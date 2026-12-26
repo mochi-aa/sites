@@ -237,6 +237,12 @@ body{
   background-position:0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
   min-height:100vh;
 }
+/* 新拟态：--line 是透明的，列表条目会糊成一团，单独补一条浅压痕分隔线 */
+[data-skin="neu"] .mrow{border-bottom:1px solid rgba(160,168,180,.34)}
+[data-skin="neu"] .mrow:last-child{border-bottom:none}
+[data-skin="neu"] .msec{border-bottom:1px solid rgba(160,168,180,.42)}
+[data-skin="neu"] .mnotice{border-bottom:1px solid rgba(160,168,180,.34)}
+
 /* 液态玻璃：操作层用半透明白（不用 backdrop-filter —— 它会强制元素成为
    独立合成层，在浅色背景上层与层的边缘会露出接缝，就是那条分界线） */
 [data-skin="liquid"] .search input,
@@ -247,6 +253,12 @@ body{
   background:var(--glass);
   border:1px solid rgba(255,255,255,.92);
   box-shadow:var(--shadow);
+}
+/* 弹窗单独提亮：卡片字会透到底下，报价条目就看不清了，所以这里做到接近不透明 */
+[data-skin="liquid"] .modal{
+  background:rgba(252,251,252,.96);
+  border:1px solid rgba(255,255,255,.96);
+  box-shadow:0 24px 54px -20px rgba(70,55,75,.34), inset 0 1px 0 rgba(255,255,255,.96);
 }
 /* 卡片：提亮一档的半透明白面板，深墨字保证可读 */
 [data-skin="liquid"] .card{
@@ -557,8 +569,8 @@ border:1px solid rgba(255,255,255,.7);
      注意不能用 -webkit-box，它会把换行符压平。 */
   white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
   flex:0 0 auto;
-  /* 最多 3 行（1.4 行高 × 3），再多就裁掉，避免卡片过度拉长 */
-  max-height:calc(1.4em * 3);
+  /* 最多 2 行（1.4 行高 × 2），再多就裁掉，避免卡片过度拉长 */
+  max-height:calc(1.4em * 2);
   overflow:hidden;
   margin-bottom:6px;
   position:relative;
@@ -588,6 +600,8 @@ border:1px solid rgba(255,255,255,.7);
 .card-entries{display:flex;gap:4px;margin-top:auto;flex:none}
 .card-entries .entry{
   flex:1;display:flex;align-items:center;justify-content:center;
+  /* 入口现在混用 a / button / span：统一字体，避免按钮用系统默认字体 */
+  font-family:inherit;appearance:none;-webkit-appearance:none;
   font-size:10px;line-height:1;padding:6px 1px;
   border-radius:var(--r-btn);
   color:var(--text);text-decoration:none;
@@ -636,15 +650,45 @@ body.dim-others .card.managing.sel{opacity:1}
   box-shadow:var(--shadow);padding:9px 13px;margin-bottom:10px;
 }
 .mgrbar.show{display:flex}
-.mgrbar .txt{font-size:12.5px;color:var(--text);font-weight:600}
-.mgrbar .sub{font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
-.mgrbar .acts{display:flex;gap:6px;flex:none}
+.mgrbar>div:first-child{min-width:0;overflow:hidden;white-space:nowrap}
+.mgrbar .txt{font-size:12px;color:var(--text);font-weight:600;white-space:nowrap}
+.mgrbar .sub{font-size:10.5px;color:var(--muted);margin-left:4px;font-weight:400;white-space:nowrap}
+.mgrbar .acts{display:flex;gap:5px;flex:none;flex-wrap:wrap;justify-content:flex-end}
 .mgrbar button{
-  padding:7px 11px;border-radius:var(--r-btn);font-size:11.5px;font-weight:600;
-  border:1px solid var(--line);color:var(--text);min-height:32px;
+  padding:6px 8px;border-radius:var(--r-btn);font-size:11px;font-weight:600;
+  border:1px solid var(--line);color:var(--text);min-height:30px;white-space:nowrap;
 }
 .mgrbar button.del{color:#fff;background:var(--danger);border-color:transparent}
 .mgrbar button[disabled]{opacity:.4}
+/* 移入分组弹窗 */
+.pg-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+/* 导入清单 */
+.imp-sub{font-size:11.5px;color:var(--muted);line-height:1.6;margin:-6px 0 10px}
+.imp-list{display:flex;flex-direction:column;gap:6px;max-height:44vh;overflow:auto;margin-bottom:8px}
+.imp-item{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 11px;border-radius:var(--r-btn);
+  background:var(--surface);border:var(--border);
+}
+.imp-item input{width:15px;height:15px;flex:none;accent-color:var(--accent)}
+.imp-item .nm{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imp-item .host{font-size:10px;color:var(--muted);margin-left:auto;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-item.dup{opacity:.55}
+.imp-item .dup-tag{font-size:9.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 6px;flex:none}
+.imp-acts{display:flex;gap:8px}
+.pg-item{
+  width:100%;text-align:left;font-family:inherit;font-size:12.5px;font-weight:600;
+  padding:10px 12px;border-radius:var(--r-btn);
+  background:var(--surface);color:var(--text);border:var(--border);
+}
+.pg-item:active{opacity:.6}
+.pg-item.new{color:var(--accent);background:transparent;border-style:dashed}
+.pg-new{display:flex;gap:8px;margin-top:8px}
+.pg-new input{
+  flex:1;min-width:0;padding:9px 11px;border-radius:var(--r-btn);
+  background:var(--surface);color:var(--text);border:var(--border);outline:none;
+  font-family:inherit;font-size:12.5px;
+}
 
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:52px 20px;font-size:13px;line-height:1.8}
 
@@ -795,6 +839,11 @@ border:1px solid rgba(255,255,255,.92);
 .field input:focus,.field select:focus,.field textarea:focus{box-shadow:0 0 0 2px var(--accent)}
 .field textarea{resize:vertical;min-height:56px;line-height:1.6}
 .field .tip{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.6}
+/* 设置卡片里的说明文字：比正文小一号、颜色压淡，不跟标题抢视线 */
+.set-sec .tip{
+  font-size:10.5px;line-height:1.6;color:var(--muted);
+  opacity:.72;margin-top:6px;letter-spacing:0;
+}
 
 .radio-row{display:flex;gap:7px}
 .radio-row label{
@@ -808,6 +857,9 @@ border:1px solid rgba(255,255,255,.92);
 .radio-row label.on{border-color:var(--accent);color:var(--text);font-weight:700;box-shadow:0 0 0 1px var(--accent) inset}
 
 /* 皮肤：三行两列，头像放大（必须 overflow:hidden + 无边框，否则方形底会露出来） */
+.set-sec{margin-top:16px}
+.set-sec:first-of-type{margin-top:10px}
+.set-h{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--muted);margin:0 0 10px;text-transform:uppercase}
 .skin-grid{
   display:grid;
   grid-template-columns:repeat(2,1fr);
@@ -845,7 +897,60 @@ border:1px solid rgba(255,255,255,.92);
 
 /* 详情弹窗（紧凑） */
 .detail-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px}
-.detail-head h2{margin:0;flex:1;font-size:17px;word-break:break-all;line-height:1.3}
+.dh-main{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.detail-head h2{margin:0;font-size:17px;word-break:break-all;line-height:1.3}
+/* 站名右侧的两颗小图标：收藏（星）/ 置顶（钉） */
+.dh-ico{
+  flex:none;width:26px;height:26px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--muted);background:var(--chip);border:1px solid transparent;
+  transition:all var(--dur) var(--ease);
+}
+.dh-ico svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.dh-ico.on{color:var(--accent-ink);background:var(--accent)}
+.dh-ico.on svg{fill:currentColor;stroke:currentColor}
+#dPin.on svg path:last-child{fill:none;stroke:currentColor}
+.dh-ico:active{transform:scale(.9);opacity:.85}
+.bal-tag.on.low{color:var(--danger)}
+/* 卡片上的余额行：读到数字才展开，低于阈值转红 */
+.card-balrow{display:none;align-items:center;gap:3px;margin:-6px 0 8px}
+.card-balrow.show{display:flex}
+.card-bal{
+  flex:none;font-size:9.5px;font-weight:800;letter-spacing:.01em;
+  color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.card-bal{line-height:1}
+.bal-ref{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;flex:none;border-radius:50%;
+  color:var(--muted);opacity:.65;padding:0;
+}
+.bal-ref svg{width:11px;height:11px;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bal-ref:active{opacity:1;background:var(--chip)}
+.bal-ref.spin svg{animation:balSpin .8s linear infinite}
+@keyframes balSpin{to{transform:rotate(360deg)}}
+.bal-tag .bal-ref{margin-left:5px;opacity:.55}
+.card-bal.low{color:var(--danger)}
+
+/* 账号余额：只在读到数字时出现，读不到就整块收起来 */
+.bal-tag{display:none}
+.bal-tag.on .bal-k{font-weight:600;color:var(--muted);margin-right:4px}
+/* 读不到余额：直接在同一个位置说明原因（手机上没有悬停，只能写出来） */
+.bal-tag.err{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:10.5px;font-weight:700;line-height:1;
+  padding:4px 8px;border-radius:var(--r-pill);
+  background:var(--chip);color:var(--muted);border:var(--border);
+  white-space:nowrap;
+}
+.bal-tag.err .bal-k{color:var(--muted);opacity:.7;font-weight:600}
+.bal-tag.on{
+  display:inline-flex;align-items:center;
+  font-size:11px;font-weight:800;line-height:1;letter-spacing:.02em;
+  padding:4px 8px;border-radius:var(--r-pill);
+  background:var(--chip);color:var(--text);border:var(--border);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
 .detail-close{
   flex:none;width:30px;height:30px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
@@ -929,6 +1034,132 @@ border:1px solid rgba(255,255,255,.92);
 .btn-ghost{background:var(--surface);border:var(--border);color:var(--text);box-shadow:var(--shadow)}
 .btn-main{background:var(--accent);color:var(--accent-ink)}
 
+/* ===== 查看模型（报价卡片） =====
+   整张卡固定高度，只有列表区滚动；头/搜索/筛选/底部常驻 */
+#maskModels .modal{
+  padding:0;height:auto;max-height:100%;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#maskModels .modal h2{margin:0}
+.mhead{flex:none;display:flex;align-items:flex-start;gap:10px;padding:16px 16px 10px}
+.mhead-main{flex:1;min-width:0}
+.mhead h2{font-size:17px;line-height:1.25;word-break:break-all}
+.msub{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5}
+.msearch{flex:none;padding:0 16px 8px}
+.msearch input{
+  width:100%;padding:9px 12px;border-radius:var(--r-btn);
+  background:var(--surface);color:var(--text);border:var(--border);outline:none;
+  /* >=16px 防止 iOS 聚焦时页面放大 */
+  font-size:16px;min-height:40px;box-shadow:var(--shadow);
+}
+[data-skin="clay"] .msearch input,[data-skin="neu"] .msearch input{box-shadow:var(--field-shadow)}
+.msearch input:focus{box-shadow:0 0 0 2px var(--accent)}
+.mchips{flex:none;display:flex;gap:6px;padding:0 16px 8px;overflow-x:auto;scrollbar-width:none}
+.mchips::-webkit-scrollbar{display:none}
+.mchip{
+  flex:none;font-family:inherit;font-size:11px;font-weight:600;line-height:1;
+  padding:6px 10px;border-radius:var(--r-pill);min-height:26px;
+  background:var(--chip);color:var(--muted);border:1px solid transparent;
+  transition:all var(--dur) var(--ease);
+}
+.mchip.on{border-color:var(--accent);color:var(--text);font-weight:800}
+.mchip:active{opacity:.6}
+.mbody{
+  flex:1;min-height:80px;overflow:auto;-webkit-overflow-scrolling:touch;
+  padding:0 16px;border-top:1px solid var(--line);
+}
+.msec{
+  display:flex;align-items:center;
+  font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--muted);
+  padding:12px 0 6px;border-bottom:1px solid var(--line);
+}
+.msec b{color:var(--text);font-weight:800;margin-left:5px}
+.mrow{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:9px 0;border-bottom:1px solid var(--line);
+}
+.mrow:last-child{border-bottom:none}
+.mname{
+  flex:1;min-width:0;font-size:12.5px;line-height:1.4;font-weight:600;
+  word-break:break-all;
+  font-family:ui-monospace,Menlo,Consolas,-apple-system,"PingFang SC",monospace;
+}
+.mprice{
+  flex:none;text-align:right;font-size:12px;font-weight:800;line-height:1.3;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.mprice .u{font-size:10px;font-weight:500;color:var(--muted);margin-left:2px}
+.mprice .sub{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:2px}
+.mprice.none{color:var(--muted);font-weight:500}
+.drow .usd{font-size:10px;font-weight:400;color:var(--muted);margin-left:5px;font-family:inherit}
+.mmsg{padding:26px 2px;font-size:12.5px;color:var(--muted);line-height:1.75;text-align:center}
+.mnotice{
+  font-size:11px;line-height:1.6;color:var(--muted);
+  padding:10px 0 2px;margin-bottom:2px;
+  border-bottom:1px solid var(--line);
+}
+.mmsg b{color:var(--text)}
+.mmsg a{color:var(--accent);font-weight:700;text-decoration:none}
+.mfoot{
+  flex:none;display:flex;align-items:center;gap:8px;
+  padding:10px 14px calc(14px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);background:var(--bg);
+}
+/* 汇率：一颗紧凑胶囊，宽度贴着「1$ = 7.3 元 站点」这几个字，不铺满整行 */
+.mrate{
+  display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;
+  padding:3px 7px;border-radius:999px;
+  background:var(--chip);border:var(--border);
+  font-size:11px;color:var(--muted);white-space:nowrap;
+  transition:background var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
+}
+.mrate-eq,.mrate-u{opacity:.92;font-variant-numeric:tabular-nums}
+.mrate input{
+  width:3.4ch;min-width:22px;padding:1px 0;text-align:center;
+  border:none;background:transparent;outline:none;
+  font-family:inherit;font-size:12.5px;font-weight:800;color:var(--text);
+  -moz-appearance:textfield;font-variant-numeric:tabular-nums;
+}
+.mrate input::-webkit-outer-spin-button,.mrate input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.mrate input:focus{background:var(--surface);border-radius:999px;box-shadow:0 0 0 2px var(--accent)}
+.mrate-tip{
+  display:inline-flex;align-items:center;gap:3px;margin-left:2px;
+  font-size:10px;color:var(--muted);opacity:.8;
+}
+.mrate-tip::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.55}
+.mrate-tip.manual{color:var(--accent);opacity:1;font-weight:800}
+.mrate-tip.manual::before{opacity:1}
+
+/* 各皮肤只换胶囊的材质，形状与尺寸保持一致 */
+[data-skin="clay"] .mrate,[data-skin="neu"] .mrate{
+  border:none;background:var(--surface);box-shadow:var(--field-shadow);
+}
+[data-skin="riso"] .mrate{
+  border-radius:0;background:var(--surface);
+  border:1px solid rgba(37,99,235,.45);
+  box-shadow:2px 2px 0 rgba(255,107,157,.35);
+}
+[data-skin="liquid"] .mrate{
+  background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid rgba(255,255,255,.9);
+  box-shadow:0 4px 12px rgba(90,70,90,.07), inset 0 1px 0 rgba(255,255,255,.9);
+}
+[data-skin="foil"] .mrate{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+}
+.ver-row{display:flex;align-items:center;gap:8px}
+.ver-num{flex:1;min-width:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.th-row{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.th-row .th-lbl{opacity:.9}
+/* 阈值胶囊：和汇率那颗同款，宽度跟着数字走 */
+.th-pill{padding:3px 7px}
+.th-pill input{width:3.4ch;min-width:20px}
+.ver-row .mini-btn{
+  min-height:22px;padding:3px 8px;font-size:10px;font-weight:600;
+  border-radius:var(--r-pill);letter-spacing:.01em;
+}
+.mfoot .mini-btn{min-height:28px;padding:6px 10px;text-decoration:none;display:inline-flex;align-items:center;margin-left:auto}
+
 /* 镭射箔装饰：银箔标题与按钮 */
 [data-skin="foil"] .hero h1{
   background:var(--foil-silver-grad);-webkit-background-clip:text;background-clip:text;color:transparent;
@@ -975,10 +1206,10 @@ border:1px solid rgba(255,255,255,.92);
           <path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>
         </svg>
       </button>
-      <button class="icon-btn" id="btnSkin" aria-label="换皮肤" title="换皮肤">
+      <button class="icon-btn" id="btnSkin" aria-label="设置" title="设置">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H13a1.5 1.5 0 0 1 0-3h2a5 5 0 0 0 5-5c0-3.3-3.6-6-8-6z"/>
-          <circle cx="7.5" cy="10.5" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.1 14.9a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3.2a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3.2a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.5 1z"/>
         </svg>
       </button>
       <input type="file" id="fileInput" accept="application/json,.json" hidden>
@@ -1027,6 +1258,8 @@ border:1px solid rgba(255,255,255,.92);
     </div>
     <div class="acts">
       <button id="btnMgrAll">全选</button>
+      <button id="btnMgrPin">置顶</button>
+      <button id="btnMgrGroup">分组</button>
       <button class="del" id="btnMgrDel" disabled>删除</button>
       <button id="btnMgrExit">完成</button>
     </div>
@@ -1097,12 +1330,12 @@ border:1px solid rgba(255,255,255,.92);
       <div class="tip" id="fGroupTip">不选则归入默认分组。</div>
     </div>
     <div class="field">
-      <label>模型广场地址（选填）</label>
-      <input id="fMarket" placeholder="留空自动补全" inputmode="url" autocomplete="off">
-    </div>
-    <div class="field">
       <label>签到页地址（选填）</label>
       <input id="fCheckin" placeholder="留空自动补全" inputmode="url" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>访问令牌（选填，读报价用）</label>
+      <input id="fToken" placeholder="个人设置 · 安全设置里生成" autocomplete="off" spellcheck="false">
     </div>
     <div class="field">
       <label>备注（选填）</label>
@@ -1119,7 +1352,16 @@ border:1px solid rgba(255,255,255,.92);
 <div class="mask" id="maskDetail">
   <div class="modal">
     <div class="detail-head">
-      <h2 id="dName">站点</h2>
+      <div class="dh-main">
+        <h2 id="dName">站点</h2>
+        <button class="dh-ico" id="dFav" type="button" aria-label="收藏" title="收藏到「我的收藏」">
+          <svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.9z"/></svg>
+        </button>
+        <button class="dh-ico" id="dPin" type="button" aria-label="置顶" title="置顶到列表最前">
+          <svg viewBox="0 0 24 24"><path d="M9.5 3.5h5l-.8 6 3.3 3.1v1.2H7v-1.2l3.3-3.1-.8-6z"/><path d="M12 14.2V21"/></svg>
+        </button>
+        <span class="bal-tag" id="dBal"></span>
+      </div>
       <button class="detail-close" id="dClose" aria-label="关闭">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <path d="M6 6l12 12M18 6L6 18"/>
@@ -1127,6 +1369,36 @@ border:1px solid rgba(255,255,255,.92);
       </button>
     </div>
     <div class="dlist" id="dList"></div>
+  </div>
+</div>
+
+<!-- 查看模型 / 报价 -->
+<div class="mask" id="maskModels">
+  <div class="modal">
+    <div class="mhead">
+      <div class="mhead-main">
+        <h2 id="mName">站点</h2>
+        <div class="msub" id="mSub"></div>
+      </div>
+      <button class="detail-close" id="mClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="msearch"><input id="mKw" placeholder="搜索模型名" autocomplete="off" spellcheck="false"></div>
+    <div class="mchips" id="mChips"></div>
+    <div class="mchips" id="mVendors"></div>
+    <div class="mbody" id="mBody"></div>
+    <div class="mfoot">
+      <div class="mrate" id="mRateBox">
+        <span class="mrate-eq">1$ =</span>
+        <input id="mRate" type="number" step="0.1" min="0" inputmode="decimal" aria-label="汇率">
+        <span class="mrate-u">元</span>
+        <span class="mrate-tip" id="mRateTip">站点</span>
+      </div>
+      <button class="mini-btn" id="mRefresh" type="button">刷新</button>
+    </div>
   </div>
 </div>
 
@@ -1173,6 +1445,38 @@ border:1px solid rgba(255,255,255,.92);
 </div>
 
 <!-- 分组管理（长按分组标签打开） -->
+<!-- 导入：逐个勾选，合并而不是覆盖 -->
+<div class="mask" id="maskImport">
+  <div class="modal">
+    <h2>导入站点</h2>
+    <div class="imp-sub" id="impSub"></div>
+    <div class="imp-list" id="impList"></div>
+    <div class="imp-acts">
+      <button class="mini-btn" id="impAll" type="button">全选</button>
+      <button class="mini-btn" id="impNone" type="button">全不选</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="impCancel" type="button">取消</button>
+      <button class="btn-main" id="impOk" type="button">导入选中</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量移入分组 -->
+<div class="mask" id="maskPickGroup">
+  <div class="modal">
+    <h2>移入分组</h2>
+    <div class="pg-list" id="pgList"></div>
+    <div class="pg-new" id="pgNewRow" style="display:none">
+      <input id="pgNewName" maxlength="10" placeholder="新分组名称" autocomplete="off">
+      <button class="mini-btn ok" id="pgNewSave" type="button">创建并移入</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="pgClose">取消</button>
+    </div>
+  </div>
+</div>
+
 <div class="mask" id="maskGroupMgr">
   <div class="modal">
     <h2>管理分组</h2>
@@ -1195,17 +1499,47 @@ border:1px solid rgba(255,255,255,.92);
   </div>
 </div>
 
-<!-- 皮肤 -->
+<!-- 设置：皮肤 + 余额代理 -->
 <div class="mask" id="maskSkin">
   <div class="modal">
-    <h2>皮肤</h2>
-    <div class="skin-grid" id="skinPicker">
+    <h2>设置</h2>
+    <div class="set-sec">
+      <div class="set-h">皮肤</div>
+      <div class="skin-grid" id="skinPicker">
       <button class="skin-pick" data-s="wabi"><span class="skin-avatar"></span><span class="nm">侘寂</span></button>
       <button class="skin-pick" data-s="clay"><span class="skin-avatar"></span><span class="nm">粘土</span></button>
       <button class="skin-pick" data-s="riso"><span class="skin-avatar"></span><span class="nm">印刷</span></button>
       <button class="skin-pick" data-s="liquid"><span class="skin-avatar"></span><span class="nm">液态玻璃</span></button>
       <button class="skin-pick" data-s="foil"><span class="skin-avatar"></span><span class="nm">镭射</span></button>
       <button class="skin-pick" data-s="neu"><span class="skin-avatar"></span><span class="nm">新拟态</span></button>
+      </div>
+    </div>
+    <div class="set-sec">
+      <div class="set-h">余额代理（所有站点共用）</div>
+      <div class="field">
+        <input id="setProxy" placeholder="https://xxx.workers.dev" inputmode="url" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="tip">只填一次，之后新增站点不用再填；留空则不读钱包余额（余额标签会自动隐藏）。地址末尾不要带斜杠。</div>
+    </div>
+    <div class="set-sec">
+      <div class="set-h">余额提醒</div>
+      <div class="th-row">
+        <span class="th-lbl">低于</span>
+        <span class="mrate th-pill">
+          <input id="setBalTh" type="number" step="0.1" min="0" inputmode="decimal" aria-label="余额提醒阈值">
+          <span class="mrate-u">元</span>
+        </span>
+        <span class="th-lbl">时标红</span>
+      </div>
+      <div class="tip">所有站点共用一个阈值。卡片上余额低于它就变红，设 0 则只显示不提醒。</div>
+    </div>
+    <div class="set-sec">
+      <div class="set-h">版本</div>
+      <div class="ver-row">
+        <span class="ver-num" id="verNum">当前 2026-12-26e</span>
+        <button class="mini-btn" id="verCheck" type="button">检查更新</button>
+      </div>
+      <div class="tip" id="verTip">打开设置时会自动检查一次。发现新版本在这里提示，点一下就地更新，不用清缓存。</div>
     </div>
     <div class="modal-actions">
       <button class="btn-main" id="skinClose">完成</button>
@@ -1223,10 +1557,14 @@ const STORE_KEY = 'sites_panel_v6';
 const SKIN_KEY  = 'sites_panel_skin';
 const TITLE_KEY = 'sites_panel_title';
 const GROUP_KEY = 'sites_panel_groups';
+const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填一次
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const DEFAULT_GROUP = '默认';
+const BUILD = '2026-12-26e';                  // 版本标记：设置里「检查更新」靠它比对
+const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
+const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
+const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
 
 let sites = loadSites();
 let groups = loadGroups();          // 用户新建的分组名（不含默认）
@@ -1234,6 +1572,7 @@ let filter = 'all';
 let keyword = '';
 let editingId = null;
 let skin = loadSkin();
+let globalProxy = loadProxy();
 let selected = new Set();
 let managing = false;
 let detailId = null;
@@ -1247,8 +1586,20 @@ const maskGroup = document.getElementById('maskGroup');
 const maskGroupMgr = document.getElementById('maskGroupMgr');
 const maskConfirm = document.getElementById('maskConfirm');
 const maskCheckin = document.getElementById('maskCheckin');
+const maskModels = document.getElementById('maskModels');
 const mgrbar = document.getElementById('mgrbar');
-const ALL_MASKS = [maskEdit, maskDetail, maskSkin, maskGroup, maskGroupMgr, maskConfirm, maskCheckin];
+const ALL_MASKS = [maskEdit, maskDetail, maskSkin, maskGroup, maskGroupMgr, maskConfirm, maskCheckin, maskModels, document.getElementById('maskPickGroup'), document.getElementById('maskImport')];
+
+// 迁移：以前在每个站点里单独填的代理，统一提到设置里
+if (!globalProxy) {
+  const legacy = sites.filter(function(x){ return x.proxyUrl; })[0];
+  if (legacy) {
+    globalProxy = String(legacy.proxyUrl).trim().replace(/\/+$/, '');
+    saveProxy();
+    sites.forEach(function(x){ x.proxyUrl = ''; });
+    saveSites();
+  }
+}
 
 function uid(){ return 's_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
 
@@ -1261,13 +1612,15 @@ function today(){
 function loadGroups(){
   try {
     const raw = JSON.parse(localStorage.getItem(GROUP_KEY) || '[]');
-    if (Array.isArray(raw)) return raw.filter(function(g){ return typeof g === 'string' && g && g !== DEFAULT_GROUP; });
+    if (Array.isArray(raw)) return raw.filter(function(g){
+      return typeof g === 'string' && g && g !== '默认' && g !== DEFAULT_GROUP;
+    });
   } catch (e) {}
   return [];
 }
 function saveGroups(){ try { localStorage.setItem(GROUP_KEY, JSON.stringify(groups)); } catch (e) {} }
-// 所有可选分组：默认 + 用户建的
-function allGroups(){ return [DEFAULT_GROUP].concat(groups); }
+// 所有可选分组：只有用户建的（不再有「默认」这一档）
+function allGroups(){ return groups.slice(); }
 // 某个站点归属的分组名（无效则回落默认）
 function siteGroup(s){
   const g = String(s && s.group || '').trim();
@@ -1291,10 +1644,13 @@ function normalizeSite(s){
     apiKeys: apiKeys,
     consoleUrl: s.consoleUrl || '',
     marketUrl: s.marketUrl || '',
+    accessToken: s.accessToken || '',
+    proxyUrl: s.proxyUrl || '',
+    rateOverride: (isFinite(Number(s.rateOverride)) && Number(s.rateOverride) > 0) ? Number(s.rateOverride) : '',
     checkinUrl: s.checkinUrl || '',
     kind: s.kind === 'nocheckin' ? 'nocheckin' : 'checkin',
     pinned: !!s.pinned,
-    group: s.group || '',
+    group: (s.group && s.group !== '默认') ? s.group : '',
     note: s.note || '',
     created: s.created || today(),
     lastCheckin: s.lastCheckin || ''
@@ -1338,6 +1694,14 @@ function saveSites(){ localStorage.setItem(STORE_KEY, JSON.stringify(sites)); }
 function loadSkin(){
   try { const s = localStorage.getItem(SKIN_KEY); if (s && SKINS.indexOf(s) >= 0) return s; } catch (e) {}
   return 'wabi';
+}
+
+/* 余额代理是全局的：填一次，所有站点共用（老数据里每站点填过的会自动迁移过来） */
+function loadProxy(){
+  try { return String(localStorage.getItem(PROXY_KEY) || '').trim(); } catch (e) { return ''; }
+}
+function saveProxy(){
+  try { localStorage.setItem(PROXY_KEY, globalProxy); } catch (e) {}
 }
 /* 标题：主标是英文花体，副标是中文。
    用户改标题时，若含中文则写入副标，否则写入主标。 */
@@ -1544,6 +1908,7 @@ function render(){
     return;
   }
   grid.innerHTML = list.map(cardHTML).join('');
+  primeCardBalances();
   // 等一帧，确保浏览器完成布局后再测量备注高度
   if (window.requestAnimationFrame) {
     requestAnimationFrame(function(){ markClippedNotes(); });
@@ -1567,7 +1932,7 @@ function markClippedNotes(){
     const old = el.querySelector('.note-more');
     if (old) old.remove();
 
-    // 3 行的高度上限（与 CSS 的 max-height: calc(1.4em * 3) 保持一致）
+    // 2 行的高度上限（与 CSS 的 max-height: calc(1.4em * 2) 保持一致）
     const cs = getComputedStyle(el);
     const lineH = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.4) || 14.7;
 
@@ -1580,11 +1945,11 @@ function markClippedNotes(){
     el.style.maxHeight = prevMax;
     el.style.overflow = prevOverflow;
 
-    // 判断阈值：只要备注「用到第 3 行」就提示，不要求严格超出。
-    // 原因：刚好 3 行时装满了整个区域，和「被截断」在视觉上无法区分，
+    // 判断阈值：只要备注「用到第 2 行」就提示，不要求严格超出。
+    // 原因：刚好 2 行时装满了整个区域，和「被截断」在视觉上无法区分，
     // 用户会以为内容没写完。宁可多提示一次，也不要让人怀疑备注被切了。
     const usedLines = fullH / lineH;
-    if (usedLines > 2.9) {
+    if (usedLines > 1.9) {
       const more = document.createElement('span');
       more.className = 'note-more';
       more.textContent = '…';
@@ -1609,13 +1974,13 @@ function cardHTML(s){
   const checked = isChecked(s);
   const pending = pendingCheckin === s.id && s.kind === 'checkin' && !checked;
   const home = safeUrl(s.homeUrl) || '#';
-  const marketUrl = entryUrl(s, 'market') || home;
   const actionUrl = s.kind === 'checkin' ? (entryUrl(s, 'checkin') || home) : (entryUrl(s, 'console') || home);
   const actionText = s.kind !== 'checkin' ? '个人中心'
     : checked ? '已签到'
     : pending ? '确认已签到'
     : '去签到';
   const isSel = selected.has(s.id);
+  const hasKey = !!((s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || s.accessToken);
 
   // 待确认状态：按钮不再跳转，点了就直接记录
   const actionAttrs = s.kind === 'checkin'
@@ -1629,8 +1994,8 @@ function cardHTML(s){
     ? '<span class="entry">首页</span>'
     : '<a class="entry" href="' + esc(home) + '" target="_blank" rel="noopener">首页</a>';
   const marketEntry = managing
-    ? '<span class="entry">模型广场</span>'
-    : '<a class="entry" href="' + esc(marketUrl) + '" target="_blank" rel="noopener">模型广场</a>';
+    ? '<span class="entry">查看模型</span>'
+    : '<button class="entry" type="button" data-models="' + s.id + '">查看模型</button>';
   const actionEntry = managing
     ? '<span class="entry' + (checked ? ' done' : '') + '">' + actionText + '</span>'
     : '<a class="entry' + (checked ? ' done' : '') + (pending ? ' confirm' : '') + '"' + actionAttrs + '>' + actionText + '</a>';
@@ -1647,6 +2012,14 @@ function cardHTML(s){
       '</button>' +
       '<div class="lamp' + (checked ? ' on' : '') + '"></div>' +
     '</div>' +
+    (hasKey
+      ? '<div class="card-balrow">' +
+          '<span class="card-bal" data-bal="' + s.id + '"></span>' +
+          '<button class="bal-ref" type="button" data-balref="' + s.id + '" aria-label="刷新余额" title="刷新余额">' +
+            '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5V10h-5.5"/></svg>' +
+          '</button>' +
+        '</div>'
+      : '') +
     '<div class="card-note' + (s.note ? '' : ' empty') + '">' + esc(s.note || '暂无备注') + '</div>' +
     '<div class="card-entries">' +
       homeEntry + marketEntry + actionEntry +
@@ -1689,6 +2062,10 @@ function openDetail(id){
   detailId = id;
   const checked = isChecked(s);
   document.getElementById('dName').textContent = s.name;
+  const favBtn = document.getElementById('dFav');
+  const pinBtn = document.getElementById('dPin');
+  if (favBtn) favBtn.classList.toggle('on', siteGroup(s) === FAV_GROUP);
+  if (pinBtn) pinBtn.classList.toggle('on', !!s.pinned);
 
   const rows = [];
   rows.push(drow('网址', s.homeUrl
@@ -1709,11 +2086,13 @@ function openDetail(id){
   } else {
     rows.push(drow('密钥', '<span class="v none">未填写</span>'));
   }
+  rows.push(drow('分组', '<span class="v" style="font-family:inherit">' + esc(siteGroup(s) || '无分组') + '</span>'));
   if (s.note) rows.push(drow('备注', '<span class="v" style="font-family:inherit;white-space:normal">' + esc(s.note) + '</span>'));
   if (s.lastCheckin) rows.push(drow('签到', '<span class="v" style="font-family:inherit">' + esc(s.lastCheckin) + '</span>'));
   document.getElementById('dList').innerHTML = rows.join('');
 
   maskDetail.classList.add('show');
+  loadBalance(s);
   return rows.join('');
 }
 
@@ -1721,11 +2100,906 @@ function drow(k, inner){
   return '<div class="drow"><span class="k">' + esc(k) + '</span>' + inner + '</div>';
 }
 
+/* ---------------- 账户余额（详情页） ----------------
+   两条路，通哪条用哪条：
+   1) /api/user/self —— 返回 quota / used_quota（1 美元 = 500000 quota），要访问令牌
+   2) /v1/dashboard/billing/subscription + /usage —— OpenAI 兼容口径，用 sk 密钥，
+      这两个接口带跨域头，网页能直接读
+   ------------------------------------------------------ */
+const BAL_TTL = 60 * 1000;
+const BAL_QUOTA_PER_USD = 500000;
+const balCache = {};
+let balSeq = 0;
+
+/* 余额提醒阈值（元）：设置里统一配，卡片和详情共用 */
+function loadThreshold(){
+  const v = Number(localStorage.getItem(BAL_TH_KEY));
+  return isFinite(v) && v >= 0 ? v : 5;
+}
+let balThreshold = loadThreshold();
+function saveThreshold(v){
+  balThreshold = isFinite(v) && v >= 0 ? v : 5;
+  try { localStorage.setItem(BAL_TH_KEY, String(balThreshold)); } catch (e) {}
+}
+
+/* ---- 卡片上的余额：静默批量读，最多同时 3 个，5 分钟内复用缓存 ---- */
+const CARD_BAL_TTL = 5 * 60 * 1000;
+const cardBalQueue = [];
+let cardBalRunning = 0;
+
+function balTextOf(s, res){
+  if (!res || res.err || !isFinite(res.bal)) return '';
+  if (res.bal >= BAL_UNLIMITED_USD) return '∞';
+  const v = res.bal * rateForSite(s);
+  return '¥' + f2(v);
+}
+function paintCardBal(id, res){
+  const el = grid.querySelector('.card-bal[data-bal="' + id + '"]');
+  if (!el) return;
+  const s = sites.find(function(x){ return x.id === id; });
+  const txt = s ? balTextOf(s, res) : '';
+  el.textContent = txt;
+  const v = txt && txt !== '∞' ? parseFloat(txt.replace('¥', '')) : null;
+  el.classList.toggle('low', v != null && balThreshold > 0 && v < balThreshold);
+  const row = el.closest('.card-balrow');
+  if (row) row.classList.toggle('show', !!txt);
+}
+/* 手动刷新单个站点的余额：卡片和详情页共用 */
+function refreshBal(id){
+  const s = sites.find(function(x){ return x.id === id; });
+  if (!s) return;
+  delete balCache[id];
+  s.__balQ = false;
+  const btns = [].slice.call(document.querySelectorAll('[data-balref="' + id + '"], [data-balref="__detail__"]'));
+  btns.forEach(function(b){ b.classList.add('spin'); });
+  const el = grid.querySelector('.card-bal[data-bal="' + id + '"]');
+  if (el){
+    el.textContent = '';
+    const row = el.closest('.card-balrow');
+    if (row) row.classList.remove('show');
+  }
+  const done = function(res){
+    btns.forEach(function(b){ b.classList.remove('spin'); });
+    if (detailId === id) paintBalance(res);
+    if (!res || res.err){
+      const k = (res && BAL_ERR[res.err]) || BAL_ERR.fail;
+      toast('余额读不到：' + k.short);
+      return;
+    }
+    toast('余额已更新');
+  };
+  fetchBalance(s).then(function(res){
+    res.at = Date.now();
+    if (!res.err) balCache[id] = res;
+    paintCardBal(id, res);
+    // 顺手校准汇率再画一次
+    loadSiteStatus(s, function(){
+      const c = balCache[id];
+      if (c) paintCardBal(id, c);
+      done(c || res);
+    });
+  }).catch(function(){ done(null); });
+}
+
+function pumpCardBal(){
+  while (cardBalRunning < 3 && cardBalQueue.length){
+    const s = cardBalQueue.shift();
+    cardBalRunning++;
+    fetchBalance(s).then(function(res){
+      res.at = Date.now();
+      if (!res.err) balCache[s.id] = res;
+      paintCardBal(s.id, res);
+      // 顺便把站点汇率读进来，下次换算更准（失败忽略）
+      if (!res.err) loadSiteStatus(s, function(){ paintCardBal(s.id, balCache[s.id] || res); });
+    }).catch(function(){}).then(function(){
+      s.__balQ = false;
+      cardBalRunning--;
+      pumpCardBal();
+    });
+  }
+}
+function primeCardBalances(){
+  const list = visibleSites();
+  list.forEach(function(s){
+    const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
+    if (!key && !s.accessToken) return;
+    const c = balCache[s.id];
+    if (c && Date.now() - c.at < CARD_BAL_TTL){ paintCardBal(s.id, c); return; }
+    if (s.__balQ) return;
+    s.__balQ = true;
+    cardBalQueue.push(s);
+  });
+  pumpCardBal();
+}
+
+function siteRoots(s){
+  const out = [];
+  const push = function(u){ if (u && out.indexOf(u) < 0) out.push(u); };
+  const api = safeUrl(String(s.apiUrl || '').trim());
+  if (api) push(api.replace(/\/+$/, '').replace(/\/v1$/i, ''));
+  push(siteOrigin(s.homeUrl));
+  return out;
+}
+function apiBases(s){
+  const out = [];
+  const push = function(u){ if (u && out.indexOf(u) < 0) out.push(u); };
+  const api = safeUrl(String(s.apiUrl || '').trim());
+  if (api){
+    const b = api.replace(/\/+$/, '');
+    push(b);
+    if (!/\/v1$/i.test(b)) push(b + '/v1');
+  }
+  const o = siteOrigin(s.homeUrl);
+  if (o) push(o + '/v1');
+  return out;
+}
+function isoToday(){
+  const d = new Date();
+  const pad = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function fetchBalance(s){
+  const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
+  const token = String(s.accessToken || '').trim();
+  if (!key && !token) return Promise.resolve({ err: 'nokey' });
+
+  const roots = siteRoots(s);
+  const bases = apiBases(s);
+  // 钱包余额只能从 /api/user/self 读，而这个接口多数站点不给跨域；
+  // 填了「余额代理」就绕过去（代理把 Authorization 原样转发）
+  const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
+  let i = 0;
+  let lastHttp = null;   // 站点回了 4xx/5xx
+  let lastNet  = null;   // 根本没连上（跨域被拦 / 超时 / 网络断）
+  function noteErr(e){
+    if (!e) return;
+    if (e.status || /^HTTP /.test(String(e.message || ''))) lastHttp = e;
+    else if (e.message !== 'no quota' && e.message !== 'no hard_limit') lastNet = e;
+  }
+  function errKind(){
+    if (lastHttp && (lastHttp.status === 401 || lastHttp.status === 403)) return 'auth';
+    if (lastNet){
+      const m = String(lastNet.message || lastNet.name || '');
+      if (/abort/i.test(m)) return proxy ? 'timeout' : 'net';
+      return proxy ? 'proxy' : 'cors';
+    }
+    if (lastHttp) return 'http';
+    return 'fail';
+  }
+
+  // 1) 用户信息接口：钱包余额最准
+  function tryUser(){
+    if (i >= roots.length) return tryBill(0);
+    const target = roots[i++] + '/api/user/self';
+    const url = proxy ? proxy + '?u=' + encodeURIComponent(target) : target;
+    return fetchOnce({ url: url, key: token || key })
+      .then(function(j){
+        const d = (j && j.data) || {};
+        if (d.quota == null) throw new Error('no quota');
+        const used = Number(d.used_quota || 0) / BAL_QUOTA_PER_USD;
+        const remain = Number(d.quota) / BAL_QUOTA_PER_USD;
+        return { bal: remain, used: used, total: remain + used, src: 'self' };
+      })
+      .catch(function(e){ noteErr(e); return tryUser(); });
+  }
+
+  // 2) OpenAI 兼容账单接口
+  function tryBill(n){
+    if (n >= bases.length) return Promise.resolve({ err: errKind(), proxy: !!proxy });
+    const base = bases[n];
+    return fetchOnce({ url: base + '/dashboard/billing/subscription', key: key })
+      .then(function(j){
+        const d = (j && j.data) || j || {};
+        const hard = Number(d.hard_limit_usd);
+        if (!isFinite(hard)) throw new Error('no hard_limit');
+        return fetchOnce({
+          url: base + '/dashboard/billing/usage?start_date=2024-01-01&end_date=' + isoToday(),
+          key: key
+        }).then(function(u){
+          const ud = (u && u.data) || u || {};
+          const cents = Number(ud.total_usage);
+          return { hard: hard, used: isFinite(cents) ? cents / 100 : null };
+        }, function(){ return { hard: hard, used: null }; });
+      })
+      .then(function(r){
+        // hard_limit_usd 有的部署给「总额度」，有的给「剩余」，用已用量反推
+        let bal, total;
+        if (r.used != null && r.hard >= r.used){ bal = r.hard - r.used; total = r.hard; }
+        else { bal = r.hard; total = r.used != null ? r.hard + r.used : r.hard; }
+        return { bal: bal, used: r.used, total: total, src: 'billing' };
+      })
+      .catch(function(e){ noteErr(e); return tryBill(n + 1); });
+  }
+
+  return tryUser();
+}
+
+function f2(n){
+  const v = Number(n);
+  if (!isFinite(v)) return '0.00';
+  return (Math.round(v * 100) / 100).toFixed(2);
+}
+
+// 有的站点把「无限额度」的密钥写成 1 亿美元之类的占位值，
+// 直接乘汇率会算出几亿，所以超过这个数就按无限额度处理
+const BAL_UNLIMITED_USD = 1000000;
+
+function rateForSite(site){
+  if (!site) return RATE_DEFAULT;
+  const ov = Number(site.rateOverride);
+  if (isFinite(ov) && ov > 0) return ov;
+  const c = readStatusCache()[site.id];
+  if (c && c.price > 0) return c.price;
+  return RATE_DEFAULT;
+}
+
+const BAL_REF_HTML = '<button class="bal-ref" type="button" data-balref="__detail__" aria-label="刷新余额" title="刷新余额">' +
+  '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5V10h-5.5"/></svg></button>';
+
+const BAL_ERR = {
+  cors:    { short: '需填代理',   hint: '读不到：站点没开跨域，网页直连被拦。到右上角「设置」里填余额代理地址后就能读。' },
+  proxy:   { short: '代理不通', hint: '读不到：余额代理连不上（地址错、Worker 被墙或已停用）。去设置里核对代理地址，或稍后重试。' },
+  timeout: { short: '请求超时',     hint: '读不到：余额代理 9 秒没响应，网络不稳，稍后重试即可。' },
+  auth:    { short: '密钥无效', hint: '读不到：站点返回 401/403，说明这个密钥或访问令牌无效、已过期。' },
+  http:    { short: '站点报错', hint: '读不到：站点接口返回了错误状态，稍后再试。' },
+  net:     { short: '网络断开', hint: '读不到：手机当前网络不通，连不上站点。' },
+  fail:    { short: '读取失败', hint: '读不到：站点没有可用的余额接口，稍后重试。' }
+};
+
+function paintBalance(res){
+  const b = document.getElementById('dBal');
+  if (!b) return;
+  // 没有密钥/没填代理这类「本来就不该读」的情况，标签收起；其余把原因写在这个位置
+  if (!res || res.err){
+    if (!res || res.err === 'nokey'){
+      b.className = 'bal-tag'; b.textContent = ''; b.title = ''; delete b.dataset.hint;
+      return;
+    }
+    const e = BAL_ERR[res.err] || BAL_ERR.fail;
+    b.className = 'bal-tag err';
+    b.innerHTML = '<span class="bal-k">余额</span>' + e.short + BAL_REF_HTML;
+    b.title = e.hint;
+    b.dataset.hint = e.hint;   // 手机端点一下看完整说明
+    return;
+  }
+  b.className = 'bal-tag on';
+  if (!isFinite(res.bal) || res.bal >= BAL_UNLIMITED_USD){
+    b.innerHTML = '余额 ∞' + BAL_REF_HTML;
+    b.title = '这个密钥是无限额度，站点返回的余额是占位值' +
+      (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * ((readStatusCache()[detailId] || {}).quotaPerUnit || siteQuotaPerUnit || 500000)).toLocaleString('en-US') + ' 代币');
+    return;
+  }
+  if (res.bal < 0) res.bal = 0;
+  const site = sites.find(function(x){ return x.id === detailId; });
+  const st = site ? readStatusCache()[site.id] : null;
+  const qpu = (st && st.quotaPerUnit > 0) ? st.quotaPerUnit : (siteQuotaPerUnit || 500000);
+  const cny = res.bal * rateForSite(site);
+  b.className = 'bal-tag on' + (balThreshold > 0 && cny < balThreshold ? ' low' : '');
+  b.innerHTML = '<span class="bal-k">余额</span>¥' + f2(cny) + BAL_REF_HTML;
+  b.title = '余额 ' + Math.round(res.bal * qpu).toLocaleString('en-US') + ' 代币' +
+    (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * qpu).toLocaleString('en-US') + ' 代币');
+}
+
+function loadBalance(s){
+  const b = document.getElementById('dBal');
+  if (!b) return;
+  b.className = 'bal-tag';
+  b.textContent = '';
+  const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
+  if (!key && !s.accessToken){ return; }
+  // 顺手把站点汇率读回来（余额标签按站点汇率换算，代币数按站点 quota_per_unit）
+  loadSiteStatus(s, function(p){
+    if (detailId !== s.id) return;
+    const cc = balCache[s.id];
+    if (cc) paintBalance(cc);
+  });
+  const c = balCache[s.id];
+  if (c && Date.now() - c.at < BAL_TTL){ paintBalance(c); return; }
+  const seq = ++balSeq;
+  fetchBalance(s).then(function(res){
+    res.at = Date.now();
+    if (!res.err) balCache[s.id] = res;
+    if (seq !== balSeq || detailId !== s.id) return;
+    paintBalance(res);
+  });
+}
+
+/* ---------------- 查看模型（模型报价） ----------------
+   数据优先读站点自己的 /api/pricing —— new-api / one-api 系站点都开放了这个接口，
+   并且带 CORS 头，网页可以直接抓；抓不到再退到 /api/models、/v1/models（要密钥，只有模型名）。
+   价格换算：这类站点内部以美元计价，1 美元 = 500000 quota。
+     · 按次计费：每次 = model_price × 分组倍率 × 汇率
+     · 按量计费：每百万 tokens 输入 = model_ratio × 2 美元 × 分组倍率 × 汇率
+                输出再乘 completion_ratio
+   ------------------------------------------------------ */
+const MODEL_CACHE_KEY = 'sites_models_cache_v1';
+const STATUS_CACHE_KEY = 'sites_status_cache_v1';  // 站点 /api/status 的缓存
+const RATE_DEFAULT = 7.3;                         // 1 美元 = 7.3 元（站点没给就用它）
+let siteQuotaPerUnit = 500000;                    // 1 美元 = 多少代币，站点可改
+const MODEL_TTL = 10 * 60 * 1000;   // 缓存 10 分钟，过期后进卡片会自动刷新
+
+let modelSiteId = null;
+let modelItems = [];
+let modelGroupRatio = 1;
+let modelPriced = false;
+let modelAt = 0;
+let modelErr = '';
+let modelLoading = false;
+let modelSeq = 0;
+let modelFilter = 'all';
+let modelVendor = 'all';   // 供应商筛选（全部 / 具体厂商）
+let modelKw = '';
+let modelRate = RATE_DEFAULT;
+let rateAuto = true;                              // 当前汇率是不是站点自己给的
+
+function readStatusCache(){
+  try {
+    const o = JSON.parse(localStorage.getItem(STATUS_CACHE_KEY) || '{}');
+    return (o && typeof o === 'object') ? o : {};
+  } catch (e) { return {}; }
+}
+function writeStatusCache(id, payload){
+  const all = readStatusCache();
+  all[id] = payload;
+  try { localStorage.setItem(STATUS_CACHE_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
+/* 读站点自己的 /api/status：price / usd_exchange_rate 就是它模型广场用的汇率，
+   quota_per_unit 是「1 美元 = 多少代币」。这样不用手动填，也不会跟站点对不上 */
+function parseStatus(j){
+  const d = (j && j.data) || j || {};
+  let price = Number(d.usd_exchange_rate);
+  if (!isFinite(price) || price <= 0) price = Number(d.price);
+  if (!isFinite(price) || price <= 0) price = 0;
+  const qpu = Number(d.quota_per_unit);
+  return {
+    price: price,
+    quotaPerUnit: (isFinite(qpu) && qpu > 0) ? qpu : 500000
+  };
+}
+function loadSiteStatus(s, done){
+  const c = readStatusCache()[s.id];
+  if (c && Date.now() - c.at < 60 * 60 * 1000 && done) done(c);
+  const roots = siteRoots(s);
+  let i = 0;
+  function next(){
+    if (i >= roots.length) return;
+    const url = roots[i++] + '/api/status';
+    fetchOnce({ url: url }).then(function(j){
+      const st = parseStatus(j);
+      if (!st.price){ return next(); }
+      const payload = { price: st.price, quotaPerUnit: st.quotaPerUnit, at: Date.now() };
+      writeStatusCache(s.id, payload);
+      if (done) done(payload);
+    }).catch(function(){ next(); });
+  }
+  next();
+}
+
+function readModelCache(){
+  try {
+    const o = JSON.parse(localStorage.getItem(MODEL_CACHE_KEY) || '{}');
+    return (o && typeof o === 'object') ? o : {};
+  } catch (e) { return {}; }
+}
+function writeModelCache(id, payload){
+  const all = readModelCache();
+  all[id] = payload;
+  try { localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
+function money(n){
+  n = Number(n);
+  if (!isFinite(n) || n <= 0) return '0';
+  if (n < 0.0001) return '<0.0001';
+  let s = n >= 1 ? n.toFixed(2) : n.toFixed(4);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return s;
+}
+function shortDate(ts){
+  const d = new Date(ts);
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+
+/* 候选接口：按成功率从高到低排。
+   注意有的站点把 /api/pricing 设成「需要登录」（返回 401），
+   这种情况只能退到 /v1/models 拿模型名（要密钥，没有价格）。 */
+function modelCandidates(s){
+  const out = [];
+  const seen = {};
+  function add(url, key){
+    key = key || '';
+    const sig = url + '|' + key;
+    if (!url || seen[sig]) return;
+    seen[sig] = 1;
+    out.push({ url: url, key: key });
+  }
+  const apiRaw = String(s.apiUrl || '').trim();
+  const api = apiRaw ? safeUrl(apiRaw) : '';
+  let base = '';
+  let apiBase = '';
+  if (api) {
+    apiBase = api.replace(/\/+$/, '');
+    try {
+      const u = new URL(apiBase);
+      base = u.origin + u.pathname.replace(/\/+$/, '').replace(/\/v1$/i, '');
+    } catch (e) { base = ''; }
+  }
+  const origin = siteOrigin(s.homeUrl);
+  const root = base || origin;
+  const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
+  // 报价接口要登录的站点（如 coldcoffee.top）认的是「访问令牌」，
+  // 不是 sk- 开头的 API 密钥，所以单独留一个字段
+  const token = String(s.accessToken || '').trim();
+
+  if (root) add(root + '/api/pricing');
+  if (origin && origin !== root) add(origin + '/api/pricing');
+  if (root && token) add(root + '/api/pricing', token);
+  if (root) add(root + '/v1/models', key);
+  if (apiBase) add(apiBase + '/models', key);
+  if (root) add(root + '/api/models', key);
+  return out;
+}
+
+function fetchOnce(c){
+  const opt = { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } };
+  let ctrl = null;
+  let timer = null;
+  if (typeof AbortController !== 'undefined') {
+    ctrl = new AbortController();
+    opt.signal = ctrl.signal;
+    timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, 9000);
+  }
+  if (c.key) opt.headers.Authorization = 'Bearer ' + c.key;
+  return fetch(c.url, opt).then(function(r){
+    if (timer) clearTimeout(timer);
+    if (!r.ok) {
+      const err = new Error('HTTP ' + r.status);
+      err.status = r.status;
+      throw err;
+    }
+    return r.json();
+  }, function(e){
+    if (timer) clearTimeout(timer);
+    throw e;
+  });
+}
+
+/* 兼容 new-api / one-api / done-hub 等几种返回结构 */
+function parsePricing(j){
+  const raw = Array.isArray(j) ? j
+    : (j && Array.isArray(j.data)) ? j.data
+    : (j && j.data && Array.isArray(j.data.data)) ? j.data.data
+    : (j && Array.isArray(j.models)) ? j.models
+    : [];
+  let gr = 1;
+  const grMap = j && j.group_ratio;
+  if (grMap && typeof grMap === 'object'){
+    const d = Number(grMap['default']);
+    if (isFinite(d) && d > 0) gr = d;
+    else {
+      const ks = Object.keys(grMap);
+      for (let i = 0; i < ks.length; i++){
+        const v = Number(grMap[ks[i]]);
+        if (isFinite(v) && v > 0) { gr = v; break; }
+      }
+    }
+  }
+  const items = [];
+  raw.forEach(function(m){
+    if (!m || typeof m !== 'object') return;
+    const name = String(m.model_name || m.model || m.id || m.name || '').trim();
+    if (!name) return;
+    items.push({
+      name: name,
+      qt: Number(m.quota_type) === 1 ? 1 : 0,   // 1 = 按次，0 = 按量
+      mr: Number(m.model_ratio || m.ratio || 0) || 0,
+      cr: Number(m.completion_ratio || 0) || 0,
+      mp: Number(m.model_price || 0) || 0
+    });
+  });
+  // 同名重复项（有的站点会按端点类型重复列出）只留更便宜的一条
+  const uniq = [];
+  const byName = {};
+  items.forEach(function(m){
+    const k = m.name.toLowerCase();
+    const prev = byName[k];
+    if (!prev){ byName[k] = m; uniq.push(m); return; }
+    if (prev.qt === m.qt){
+      const pv = m.qt === 1 ? prev.mp : prev.mr;
+      const mv = m.qt === 1 ? m.mp : m.mr;
+      if (mv < pv){
+        uniq[uniq.indexOf(prev)] = m;
+        byName[k] = m;
+      }
+    }
+  });
+  uniq.sort(function(a, b){
+    if (a.qt !== b.qt) return a.qt === 1 ? -1 : 1;   // 按次计费排前面
+    return a.name.localeCompare(b.name);
+  });
+  return {
+    items: uniq,
+    groupRatio: gr,
+    priced: uniq.some(function(m){ return m.mp > 0 || m.mr > 0; })
+  };
+}
+
+function fetchModelData(s){
+  const list = modelCandidates(s);
+  let i = 0;
+  const why = { auth: false, blocked: false, status: 0 };
+  function next(){
+    if (i >= list.length) {
+      return Promise.resolve({
+        items: [],
+        err: why.auth ? 'auth' : (why.blocked ? 'blocked' : 'no-source')
+      });
+    }
+    const c = list[i++];
+    return fetchOnce(c).then(function(json){
+      const res = parsePricing(json);
+      if (res.items.length) { res.src = c.url; return res; }
+      return next();
+    }).catch(function(e){
+      if (e && e.status === 401) why.auth = true;
+      else if (e && e.status) why.status = e.status;
+      else why.blocked = true;   // TypeError（跨域被拦）、超时、断网
+      return next();
+    });
+  }
+  return next();
+}
+
+function modelPriceHTML(m){
+  if (!modelPriced) return '';   // 只拿到模型名时不占价格列
+  const gr = modelGroupRatio || 1;
+  const qpu = siteQuotaPerUnit || 500000;
+  if (m.qt === 1){
+    const yuan = m.mp * gr * modelRate;
+    return '<div class="mprice">¥' + money(yuan) + '<span class="u">/ 次</span></div>';
+  }
+  const perUsd = 1000000 / qpu;                     // 每百万 tokens 折多少美元
+  const inp = m.mr * perUsd * gr * modelRate;
+  const out = m.mr * (m.cr > 0 ? m.cr : 1) * perUsd * gr * modelRate;
+  return '<div class="mprice">¥' + money(inp) + '<span class="u">/ 1M</span>' +
+    '<span class="sub">输出 ¥' + money(out) + '</span></div>';
+}
+
+/* 从模型名猜供应商：只做归类，认不出就归到「其他」 */
+const VENDOR_RULES = [
+  [/^(gpt|chatgpt|o1|o3|o4|davinci|babbage|text-embedding|tts|whisper|dall-e)/, 'OpenAI'],
+  [/claude/, 'Anthropic'],
+  [/gemini|gemma|palm|imagen|learnlm|bard/, 'Google'],
+  [/grok/, 'xAI'],
+  [/deepseek/, 'DeepSeek'],
+  [/qwen|qwq|tongyi/, '通义'],
+  [/glm|chatglm|zhipu/, '智谱'],
+  [/moonshot|kimi/, 'Kimi'],
+  [/doubao|skylark|^seed-/, '豆包'],
+  [/ernie|wenxin/, '文心'],
+  [/hunyuan/, '混元'],
+  [/^yi-|^yi_|01-ai/, '零一'],
+  [/minimax|abab|hailuo/, 'MiniMax'],
+  [/command|cohere|rerank/, 'Cohere'],
+  [/^(amazon-)?nova-/, 'Amazon'],
+  [/sonar|perplexity/, 'Perplexity'],
+  [/llama|mistral|mixtral|codestral|phi-|falcon|vicuna/, '开源模型'],
+  [/kling|veo|runway|pika|sora/, '视频'],
+  [/midjourney|^mj|flux|sdxl|stable-diffusion/, '图像'],
+  [/embed|bge|^m3e/, '向量模型']
+];
+function vendorOf(name){
+  const n = String(name || '').toLowerCase();
+  for (let i = 0; i < VENDOR_RULES.length; i++){
+    if (VENDOR_RULES[i][0].test(n)) return VENDOR_RULES[i][1];
+  }
+  return '其他';
+}
+
+function renderModels(){
+  const total = modelItems.length;
+  const nCall = modelItems.filter(function(m){ return m.qt === 1; }).length;
+  const nTok = total - nCall;
+
+  const sub = document.getElementById('mSub');
+  if (modelLoading && !total){
+    sub.textContent = '正在读取模型与报价…';
+  } else if (modelErr){
+    sub.textContent = modelErr === 'auth' ? '该站点报价需登录'
+      : modelErr === 'blocked' ? '连不上站点接口' : '没读到数据';
+  } else if (total){
+    sub.textContent = (modelPriced ? '共 ' + total + ' 条报价' : '共 ' + total + ' 个模型') +
+      (modelAt ? ' · 更新 ' + shortDate(modelAt) : '');
+  } else {
+    sub.textContent = '';
+  }
+
+  const scoped = modelVendor === 'all' ? modelItems
+    : modelItems.filter(function(m){ return vendorOf(m.name) === modelVendor; });
+  const sTotal = scoped.length;
+  const sCall = scoped.filter(function(m){ return m.qt === 1; }).length;
+  const sTok = sTotal - sCall;
+  const chipList = !total ? [] : (modelPriced ? [
+    { k: 'all', t: '全部 ' + sTotal },
+    { k: 'call', t: '按次 ' + sCall },
+    { k: 'token', t: '按量 ' + sTok }
+  ] : [{ k: 'all', t: '全部 ' + sTotal }]);
+  document.getElementById('mChips').innerHTML = chipList.map(function(c){
+    return '<button class="mchip' + (modelFilter === c.k ? ' on' : '') +
+      '" type="button" data-mfilter="' + c.k + '">' + c.t + '</button>';
+  }).join('');
+  // 供应商：按出现数量排序，「其他」永远放最后；只有一个厂商时不显示这行
+  const vmap = {};
+  modelItems.forEach(function(m){ const v = vendorOf(m.name); vmap[v] = (vmap[v] || 0) + 1; });
+  const vendors = Object.keys(vmap).sort(function(a, b){
+    if (a === '其他') return 1;
+    if (b === '其他') return -1;
+    return vmap[b] - vmap[a] || (a < b ? -1 : 1);
+  });
+  if (modelVendor !== 'all' && vendors.indexOf(modelVendor) < 0) modelVendor = 'all';
+  const vEl = document.getElementById('mVendors');
+  if (vEl){
+    if (!total || vendors.length < 2){ vEl.style.display = 'none'; vEl.innerHTML = ''; }
+    else {
+      vEl.style.display = '';
+      vEl.innerHTML = '<button class="mchip' + (modelVendor === 'all' ? ' on' : '') +
+        '" type="button" data-mvendor="all">全部厂商</button>' +
+        vendors.map(function(v){
+          return '<button class="mchip' + (modelVendor === v ? ' on' : '') +
+            '" type="button" data-mvendor="' + esc(v) + '">' + esc(v) + ' ' + vmap[v] + '</button>';
+        }).join('');
+    }
+  }
+
+  // 没数据时把搜索和筛选收起来，失败提示更紧凑
+  document.getElementById('mKw').parentNode.style.display = total ? '' : 'none';
+  document.getElementById('mChips').style.display = total ? '' : 'none';
+  // 汇率换算只在有单价时才有意义
+  const rateBox = document.querySelector('#maskModels .mrate');
+  if (rateBox) rateBox.style.display = modelPriced ? '' : 'none';
+
+  const body = document.getElementById('mBody');
+  const kw = modelKw.toLowerCase();
+
+  if (modelErr){
+    const msg = modelErr === 'auth'
+      ? '<b>这个站点的报价接口需要身份（匿名访问返回 401）。</b><br>' +
+        '解决办法：登录站点 → 个人设置 / 安全设置 → 生成一个「访问令牌」，' +
+        '填到该站点的「访问令牌」框里，再点刷新。<br>' +
+        '只有 API 密钥（sk-）的话，只能列出模型名，单价看不到。'
+      : modelErr === 'blocked'
+        ? '浏览器没能连上站点接口（跨域被拦、超时或网络不通）。<br>点下面「刷新」再试一次。'
+        : '没读到这个站点的报价。<br>它可能不是 new-api / one-api 系，或者接口路径不一样。<br>点下面「刷新」重试。';
+    body.innerHTML = '<div class="mmsg">' + msg + '</div>';
+    return;
+  }
+  if (!total){
+    if (modelLoading){ body.innerHTML = '<div class="mmsg">正在读取…</div>'; return; }
+    body.innerHTML = '<div class="mmsg">这个站点还没有模型数据</div>';
+    return;
+  }
+
+  const vis = modelItems.filter(function(m){
+    if (modelFilter === 'call' && m.qt !== 1) return false;
+    if (modelFilter === 'token' && m.qt === 1) return false;
+    if (modelVendor !== 'all' && vendorOf(m.name) !== modelVendor) return false;
+    return !kw || m.name.toLowerCase().indexOf(kw) >= 0;
+  });
+  if (!vis.length){ body.innerHTML = '<div class="mmsg">没有匹配的模型</div>'; return; }
+
+  // 只拿到模型名（站点没公开单价）
+  if (!modelPriced){
+    body.innerHTML = '<div class="mnotice">这个站点没有公开单价，下面只有模型名。</div>' +
+      vis.map(function(m){
+        return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div></div>';
+      }).join('');
+    return;
+  }
+
+  const secs = [];
+  if (modelFilter !== 'token') secs.push({ t: '按次计费', arr: vis.filter(function(m){ return m.qt === 1; }) });
+  if (modelFilter !== 'call')  secs.push({ t: '按量计费', arr: vis.filter(function(m){ return m.qt !== 1; }) });
+
+  body.innerHTML = secs.map(function(g){
+    if (!g.arr.length) return '';
+    return '<div class="msec"><span>' + g.t + '</span><b>' + g.arr.length + '</b></div>' +
+      g.arr.map(function(m){
+        return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div>' + modelPriceHTML(m) + '</div>';
+      }).join('');
+  }).join('') || '<div class="mmsg">没有匹配的模型</div>';
+}
+
+function openModels(id){
+  const s = sites.find(function(x){ return x.id === id; });
+  if (!s) return;
+  modelSiteId = id;
+  modelErr = '';
+  modelFilter = 'all';
+  modelVendor = 'all';
+  modelKw = '';
+  modelLoading = false;
+  modelSeq++;   // 丢掉上一次没回来的请求
+
+  const cached = readModelCache()[id];
+  if (cached && Array.isArray(cached.items) && cached.items.length){
+    modelItems = cached.items;
+    modelGroupRatio = cached.groupRatio || 1;
+    modelPriced = !!cached.priced;
+    modelAt = cached.at || 0;
+  } else {
+    modelItems = []; modelGroupRatio = 1; modelPriced = false; modelAt = 0;
+  }
+
+  document.getElementById('mName').textContent = s.name;
+  document.getElementById('mKw').value = '';
+
+  // 汇率：站点手动指定 > 站点 /api/status 自带 > 默认 7.3
+  siteQuotaPerUnit = 500000;
+  const st = readStatusCache()[id];
+  const override = Number(s.rateOverride);
+  rateAuto = !(isFinite(override) && override > 0);
+  if (!rateAuto) modelRate = override;
+  else if (st && st.price > 0) modelRate = st.price;
+  else modelRate = RATE_DEFAULT;
+  if (st && st.quotaPerUnit > 0) siteQuotaPerUnit = st.quotaPerUnit;
+  syncRateBox();
+
+  renderModels();
+  maskModels.classList.add('show');
+  document.getElementById('mBody').scrollTop = 0;
+
+  // 顺便核对一次站点汇率（一小时缓存）
+  loadSiteStatus(s, function(payload){
+    if (modelSiteId !== id) return;
+    siteQuotaPerUnit = payload.quotaPerUnit || 500000;
+    if (rateAuto && payload.price > 0){
+      modelRate = payload.price;
+      syncRateBox();
+      renderModels();
+    }
+  });
+
+  // 有缓存先显示，过期了再静默刷新
+  const stale = !modelAt || (Date.now() - modelAt > MODEL_TTL);
+  if (stale && !modelItems.length) loadModels(s, true);
+  else if (stale) loadModels(s, false);
+}
+
+function syncRateBox(){
+  const input = document.getElementById('mRate');
+  const tip = document.getElementById('mRateTip');
+  const val = String(Math.round(modelRate * 100) / 100);
+  if (input) {
+    input.value = val;
+    input.style.width = Math.max(3, val.length) + 'ch';   // 位数多了自动放宽，不裁字
+  }
+  if (tip) {
+    tip.textContent = rateAuto ? '站点' : '手动';
+    tip.classList.toggle('manual', !rateAuto);
+  }
+}
+
+function loadModels(s, showLoading){
+  if (!s) return;
+  const seq = ++modelSeq;
+  modelLoading = true;
+  modelErr = '';
+  if (showLoading) renderModels();
+  fetchModelData(s).then(function(res){
+    if (seq !== modelSeq) return;   // 卡片已经切到别的站点
+    modelLoading = false;
+    if (res && res.items && res.items.length){
+      modelItems = res.items;
+      modelGroupRatio = res.groupRatio || 1;
+      modelPriced = !!res.priced;
+      modelAt = Date.now();
+      writeModelCache(s.id, {
+        items: modelItems, groupRatio: modelGroupRatio,
+        priced: modelPriced, at: modelAt, src: res.src || ''
+      });
+    } else if (!modelItems.length){
+      modelErr = (res && res.err) || 'no-source';
+      modelAt = 0;
+    }
+    renderModels();
+  });
+}
+
+document.getElementById('mClose').onclick = function(){ maskModels.classList.remove('show'); };
+document.getElementById('mRefresh').onclick = function(){
+  const s = sites.find(function(x){ return x.id === modelSiteId; });
+  if (!s) return;
+  modelItems = []; modelAt = 0; modelPriced = false;
+  document.getElementById('mBody').innerHTML = '<div class="mmsg">正在读取…</div>';
+  loadModels(s, true);
+  toast('正在重新读取');
+};
+document.getElementById('mKw').addEventListener('input', function(e){
+  modelKw = e.target.value.trim();
+  renderModels();
+});
+document.getElementById('mChips').addEventListener('click', function(e){
+  const b = e.target.closest('[data-mfilter]');
+  if (!b) return;
+  modelFilter = b.dataset.mfilter;
+  renderModels();
+});
+document.getElementById('mVendors').addEventListener('click', function(e){
+  const b = e.target.closest('[data-mvendor]');
+  if (!b) return;
+  const v = b.dataset.mvendor;
+  modelVendor = (v === 'all' || modelVendor === v) ? 'all' : v;   // 再点一次取消
+  renderModels();
+});
+document.getElementById('mRate').addEventListener('change', function(e){
+  const s = sites.find(function(x){ return x.id === modelSiteId; });
+  if (!s) return;
+  const raw = String(e.target.value).trim();
+  if (!raw){                                  // 清空 = 回到站点自带汇率
+    s.rateOverride = '';
+    const st = readStatusCache()[s.id];
+    modelRate = (st && st.price > 0) ? st.price : RATE_DEFAULT;
+    rateAuto = true;
+    saveSites();
+    syncRateBox();
+    renderModels();
+    return;
+  }
+  const v = parseFloat(raw);
+  if (!isFinite(v) || v <= 0 || v > 100){ e.target.value = String(modelRate); return; }
+  s.rateOverride = Math.round(v * 100) / 100;
+  modelRate = s.rateOverride;
+  rateAuto = false;
+  saveSites();
+  syncRateBox();
+  renderModels();
+});
+
+/* 长按汇率胶囊 0.8 秒：清掉手动值，回到站点自带汇率（在输入框里长按仍是选字） */
+(function(){
+  const box = document.getElementById('mRateBox');
+  if (!box) return;
+  let timer = null, sx = 0, sy = 0;
+  function stop(){ if (timer){ clearTimeout(timer); timer = null; } }
+  box.addEventListener('pointerdown', function(e){
+    if (e.target && e.target.id === 'mRate') return;
+    sx = e.clientX; sy = e.clientY;
+    stop();
+    timer = setTimeout(function(){
+      timer = null;
+      if (rateAuto) { toast('现在就是跟随站点的汇率'); return; }
+      const st = sites.find(function(x){ return x.id === modelSiteId; });
+      if (!st) return;
+      st.rateOverride = '';
+      const c = readStatusCache()[st.id];
+      modelRate = (c && c.price > 0) ? c.price : RATE_DEFAULT;
+      rateAuto = true;
+      saveSites();
+      syncRateBox();
+      renderModels();
+      toast('已恢复跟随站点汇率：1$ = ' + modelRate + ' 元');
+    }, 800);
+  });
+  box.addEventListener('pointermove', function(e){
+    if (timer && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) stop();
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(k){ box.addEventListener(k, stop); });
+})();
+
 /* ---------------- 事件 ---------------- */
 let pressTimer = null, longPressed = false, pressTarget = null;
 
 grid.addEventListener('pointerdown', function(e){
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const refBtn = e.target.closest('[data-balref]');
+  if (refBtn){
+    const rid = refBtn.dataset.balref;
+    refreshBal(rid === '__detail__' ? detailId : rid);
+    return;
+  }
+
   const card = e.target.closest('.card[data-card]');
   if (!card) return;
   if (e.target.closest('a,button')) { pressTarget = null; return; }
@@ -2021,6 +3295,14 @@ grid.addEventListener('click', function(e){
     return;
   }
 
+  // 查看模型：弹报价卡片，不跳走
+  const mBtn = e.target.closest('[data-models]');
+  if (mBtn) {
+    e.preventDefault(); e.stopPropagation();
+    openModels(mBtn.dataset.models);
+    return;
+  }
+
   const link = e.target.closest('a[href]');
   if (link) {
     // 去签到：先跳转，同时把这张卡切成「确认签到」态；
@@ -2108,6 +3390,56 @@ document.getElementById('btnMgrAll').onclick = function(){
   render();
 };
 document.getElementById('btnMgrExit').onclick = exitManage;
+document.getElementById('btnMgrPin').onclick = function(){
+  if (!selected.size){ toast('先勾选站点'); return; }
+  const arr = sites.filter(function(s){ return selected.has(s.id); });
+  const allPinned = arr.every(function(s){ return s.pinned; });
+  arr.forEach(function(s){ s.pinned = !allPinned; });
+  saveSites(); render();
+  toast((allPinned ? '已取消置顶 ' : '已置顶 ') + arr.length + ' 个站点');
+};
+
+/* 批量移入分组：先选分组，可现场新建 */
+function openPickGroup(){
+  if (!selected.size){ toast('先勾选站点'); return; }
+  const rows = ['<button class="pg-item" data-pg="">无分组</button>']
+    .concat(groups.map(function(g){
+      return '<button class="pg-item" data-pg="' + esc(g) + '">' + esc(g) +
+        '<span class="gm-count">' + groupCount(g) + '</span></button>';
+    }))
+    .concat(['<button class="pg-item new" data-pg="__new__">＋ 新建分组…</button>']);
+  document.getElementById('pgList').innerHTML = rows.join('');
+  document.getElementById('pgNewRow').style.display = 'none';
+  document.getElementById('pgNewName').value = '';
+  document.getElementById('maskPickGroup').classList.add('show');
+}
+function applyGroupToSelected(name){
+  const n = selected.size;
+  sites.forEach(function(s){ if (selected.has(s.id)) s.group = name; });
+  saveSites();
+  document.getElementById('maskPickGroup').classList.remove('show');
+  render();
+  toast('已把 ' + n + ' 个站点移入「' + (name || '无分组') + '」');
+}
+document.getElementById('btnMgrGroup').onclick = openPickGroup;
+document.getElementById('pgClose').onclick = function(){ document.getElementById('maskPickGroup').classList.remove('show'); };
+document.getElementById('pgList').addEventListener('click', function(e){
+  const b = e.target.closest('[data-pg]');
+  if (!b) return;
+  const v = b.dataset.pg;
+  if (v === '__new__'){
+    document.getElementById('pgNewRow').style.display = 'flex';
+    try { document.getElementById('pgNewName').focus(); } catch (err) {}
+    return;
+  }
+  applyGroupToSelected(v);
+});
+document.getElementById('pgNewSave').onclick = function(){
+  const inp = document.getElementById('pgNewName');
+  const r = createGroup(inp.value);
+  if (!r.ok){ toast(r.msg); return; }
+  applyGroupToSelected(String(inp.value).trim());
+};
 document.getElementById('btnMgrDel').onclick = function(){
   const n = selected.size;
   if (!n) return;
@@ -2129,9 +3461,13 @@ function setKind(v){
 
 /* ===== 多密钥列表 ===== */
 function keyRowHTML(note, key){
+  // autocomplete=new-password + 随机 name：避免 iOS 钥匙串/密码自动填充往密钥栏里塞东西
+  const rnd = Math.random().toString(36).slice(2, 8);
   return '<div class="key-row">' +
-    '<input class="key-note" maxlength="20" placeholder="备注" autocomplete="off" value="' + esc(note || '') + '">' +
-    '<input class="key-val" placeholder="sk-..." autocomplete="off" spellcheck="false" value="' + esc(key || '') + '">' +
+    '<input class="key-note" maxlength="20" placeholder="备注" autocomplete="off" name="n_' + rnd + '" value="' + esc(note || '') + '">' +
+    '<input class="key-val" placeholder="sk-..." autocomplete="new-password" name="k_' + rnd + '"' +
+      ' autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore' +
+      ' value="' + esc(key || '') + '">' +
     '<button type="button" class="mini-btn del" data-key-del>删除</button>' +
   '</div>';
 }
@@ -2151,6 +3487,12 @@ function collectKeys(){
 document.getElementById('fKeyAdd').onclick = function(){
   document.getElementById('fKeyList').insertAdjacentHTML('beforeend', keyRowHTML('', ''));
 };
+['input', 'paste', 'keydown'].forEach(function(ev){
+  document.getElementById('fKeyList').addEventListener(ev, function(e){
+    const row = e.target.closest ? e.target.closest('.key-row') : null;
+    if (row) row.dataset.dirty = '1';
+  }, true);
+});
 document.getElementById('fKeyList').addEventListener('click', function(e){
   const del = e.target.closest('[data-key-del]');
   if (!del) return;
@@ -2170,23 +3512,40 @@ function openModal(s){
   document.getElementById('fHome').value = s ? s.homeUrl : '';
   document.getElementById('fApiUrl').value = s ? s.apiUrl : '';
   renderKeyList(s ? s.apiKeys : []);
-  document.getElementById('fMarket').value = s ? s.marketUrl : '';
   document.getElementById('fCheckin').value = s ? s.checkinUrl : '';
+  document.getElementById('fToken').value = s ? (s.accessToken || '') : '';
   document.getElementById('fNote').value = s ? s.note : '';
   setKind(s ? s.kind : 'checkin');
   // 分组下拉：所有分组 + 「新建分组」入口
   const sel = document.getElementById('fGroup');
-  sel.innerHTML = allGroups().map(function(g){
+  sel.innerHTML = '<option value="">无分组</option>' + allGroups().map(function(g){
     return '<option value="' + esc(g) + '">' + esc(g) + '</option>';
   }).join('') + '<option value="__new__">＋ 新建分组…</option>';
-  sel.value = s ? siteGroup(s) : DEFAULT_GROUP;
-  if (!sel.value) sel.value = DEFAULT_GROUP;
+  sel.value = s ? siteGroup(s) : '';
   // 每次打开都重置「新建分组」输入框，避免残留上一次的内容
   const newInp = document.getElementById('fGroupNew');
   newInp.value = '';
   newInp.style.display = 'none';
-  document.getElementById('fGroupTip').textContent = '不选则归入默认分组。';
+  document.getElementById('fGroupTip').textContent = '选「无分组」就只出现在「全部」里。';
   maskEdit.classList.add('show');
+  if (!s) guardAutoFilledKeys();
+}
+
+/* 有些浏览器/密码管理器会趁输入框获得焦点时自动塞一串密钥进来。
+   这里在新增站点后的 3 秒内盯着密钥栏：只要不是用户自己输入/粘贴的（没打过 dirty 标记），
+   内容一变就还原成空。用户手动打字或粘贴会先打上 dirty，不会被误清。 */
+function guardAutoFilledKeys(){
+  const inputs = Array.prototype.slice.call(document.querySelectorAll('#fKeyList .key-val'));
+  const base = inputs.map(function(i){ return i.value; });
+  const timer = setInterval(function(){
+    Array.prototype.forEach.call(document.querySelectorAll('#fKeyList .key-val'), function(inp){
+      if (inp.dataset.dirty) return;
+      const idx = inputs.indexOf(inp);
+      if (idx < 0) return;
+      if (inp.value !== base[idx]) inp.value = base[idx];
+    });
+  }, 250);
+  setTimeout(function(){ clearInterval(timer); }, 3000);
 }
 document.getElementById('btnAdd').onclick = function(){ openModal(null); };
 document.getElementById('btnCancel').onclick = function(){ maskEdit.classList.remove('show'); };
@@ -2216,7 +3575,7 @@ document.getElementById('btnSave').onclick = function(){
   if (!homeUrl) { alert('请填写站点网址'); return; }
   const kindEl = document.querySelector('#fKind input:checked');
   // 分组：选了「新建」就先建组
-  let groupName = document.getElementById('fGroup').value || DEFAULT_GROUP;
+  let groupName = document.getElementById('fGroup').value || '';
   if (groupName === '__new__') {
     const created = createGroup(document.getElementById('fGroupNew').value);
     if (!created.ok) { alert(created.msg); return; }
@@ -2232,7 +3591,7 @@ document.getElementById('btnSave').onclick = function(){
     apiUrl: document.getElementById('fApiUrl').value.trim(),
     apiKeys: apiKeys,
     apiKey: apiKeys[0] ? apiKeys[0].key : '',
-    marketUrl: document.getElementById('fMarket').value.trim(),
+    accessToken: document.getElementById('fToken').value.trim(),
     checkinUrl: document.getElementById('fCheckin').value.trim(),
     note: document.getElementById('fNote').value.trim(),
     group: groupName,
@@ -2330,9 +3689,150 @@ document.getElementById('modeShortcut').onclick = function(){
 };
 
 /* 皮肤 */
-document.getElementById('btnSkin').onclick = function(){ maskSkin.classList.add('show'); };
+document.getElementById('btnSkin').onclick = function(){
+  document.getElementById('setProxy').value = globalProxy;
+  document.getElementById('setBalTh').value = String(balThreshold);
+  sizeThInput();
+  maskSkin.classList.add('show');
+  if (Date.now() - verCheckedAt > 5 * 60 * 1000) checkVersion(false);
+};
+document.getElementById('setProxy').addEventListener('change', function(e){
+  globalProxy = String(e.target.value || '').trim().replace(/\/+$/, '');
+  e.target.value = globalProxy;
+  saveProxy();
+  toast(globalProxy ? '余额代理已保存，所有站点共用' : '已清空余额代理');
+  Object.keys(balCache).forEach(function(k){ delete balCache[k]; });
+  if (detailId) {
+    const s = sites.find(function(x){ return x.id === detailId; });
+    if (s) loadBalance(s);
+  }
+});
+function sizeThInput(){
+  const i = document.getElementById('setBalTh');
+  if (!i) return;
+  const v = String(i.value || '0');
+  i.style.width = Math.max(3, v.length) + 'ch';
+}
+document.getElementById('setBalTh').addEventListener('input', sizeThInput);
+document.getElementById('setBalTh').addEventListener('change', function(e){
+  const raw = String(e.target.value).trim();
+  const v = raw === '' ? 5 : parseFloat(raw);
+  if (!isFinite(v) || v < 0){ toast('阈值要是 0 或正数'); e.target.value = String(balThreshold); return; }
+  saveThreshold(v);
+  e.target.value = String(balThreshold);
+  sizeThInput();
+  render();                                   // 卡片颜色立即按新阈值刷新
+  if (detailId){
+    const s0 = sites.find(function(x){ return x.id === detailId; });
+    if (s0 && balCache[s0.id]) paintBalance(balCache[s0.id]);
+  }
+  toast(balThreshold > 0 ? '低于 ¥' + balThreshold + ' 的余额会标红' : '已关闭余额标红');
+});
 document.getElementById('skinClose').onclick = function(){ maskSkin.classList.remove('show'); };
 document.getElementById('dClose').onclick = function(){ maskDetail.classList.remove('show'); };
+/* 收藏：直接归入「我的收藏」分组；再点一次移出（回到无分组）
+   置顶：把站点顶到列表最前（和批量管理里的置顶同一套逻辑） */
+document.getElementById('dFav').onclick = function(){
+  const s = sites.find(function(x){ return x.id === detailId; });
+  if (!s) return;
+  if (siteGroup(s) === FAV_GROUP){
+    s.group = '';
+    toast('已取消收藏');
+  } else {
+    if (groups.indexOf(FAV_GROUP) < 0){ groups.push(FAV_GROUP); saveGroups(); }
+    s.group = FAV_GROUP;
+    toast('已收藏，归入「' + FAV_GROUP + '」');
+  }
+  saveSites();
+  render();
+  openDetail(s.id);
+};
+document.getElementById('dPin').onclick = function(){
+  const s = sites.find(function(x){ return x.id === detailId; });
+  if (!s) return;
+  s.pinned = !s.pinned;
+  saveSites();
+  render();
+  openDetail(s.id);
+  toast(s.pinned ? '已置顶' : '已取消置顶');
+};
+
+document.getElementById('dBal').addEventListener('click', function(ev){
+  if (ev.target.closest('.bal-ref')) return;
+  if (this.dataset.hint) toast(this.dataset.hint);
+});
+
+/* 版本：只看自己这个 index.html 里的 BUILD 标记，比当前新就提示 */
+let verBusy = false, verFound = '', verCheckedAt = 0;
+function setVerTip(t){ const el = document.getElementById('verTip'); if (el) el.textContent = t; }
+function checkVersion(manual){
+  const btn = document.getElementById('verCheck');
+  if (!btn || verBusy) return;
+  verBusy = true; verCheckedAt = Date.now();
+  btn.disabled = true;
+  if (manual) btn.textContent = '检查中';
+  // 取自己这份文件：先试当前地址，再试同目录 index.html，最后相对路径
+  const here = location.origin + (location.pathname || '/');
+  const dir = (location.pathname || '/').replace(/[^/]*$/, '');
+  const cands = [here, here + (here.slice(-1) === '/' ? 'index.html' : ''), dir + 'index.html', './index.html']
+    .filter(function(u, i, arr){ return u && arr.indexOf(u) === i; });
+  let lastWhy = '', ci = 0;
+  function nextUrl(){
+    if (ci >= cands.length) return Promise.reject(new Error(lastWhy || '连不上'));
+    const u = cands[ci++];
+    const full = u + (u.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+    return fetch(full, { cache: 'no-store' })
+      .then(function(r){
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .catch(function(e){
+        lastWhy = String((e && e.message) || e || '');
+        return nextUrl();
+      });
+  }
+  nextUrl()
+.then(function(txt){
+      const m = txt.match(/BUILD\s*=\s*'([^']+)'/);
+      const remote = m ? m[1] : '';
+      if (!remote){
+        verFound = ''; btn.textContent = '检查更新';
+        setVerTip('拿到了页面但没找到版本标记，可能是缓存里的旧文件，稍后再点。');
+        return;
+      }
+      if (remote === BUILD){
+        verFound = ''; btn.textContent = '检查更新';
+        setVerTip('已是最新版本（' + BUILD + '）。');
+      } else {
+        verFound = remote; btn.textContent = '立即更新';
+        setVerTip('发现新版本 ' + remote + '，点右边「立即更新」就换上，不用清缓存。');
+      }
+    })
+    .catch(function(e){
+      verFound = ''; btn.textContent = '检查更新';
+      const why = String((e && e.message) || '').slice(0, 40);
+      setVerTip('检查失败' + (why ? '（' + why + '）' : '') + '：现在连不上，或页面被离线缓存挡住，稍后再点。');
+    })
+    .then(function(){
+      verBusy = false; btn.disabled = false;
+    });
+}
+function hardReload(){
+  const go = function(){ location.replace(location.pathname + '?v=' + Date.now()); };
+  const clearCaches = (window.caches && caches.keys)
+    ? caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); })
+    : Promise.resolve();
+  clearCaches.then(function(){
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+      return navigator.serviceWorker.getRegistrations().then(function(rs){
+        return Promise.all(rs.map(function(r){ return r.unregister(); }));
+      });
+    }
+  }).then(go, go);
+}
+document.getElementById('verCheck').onclick = function(){
+  if (verFound) hardReload(); else checkVersion(true);
+};
 
 /* ---------------- 分组 ---------------- */
 function openGroupModal(){
@@ -2533,36 +4033,102 @@ document.getElementById('btnExport').onclick = function(){
   }
 };
 document.getElementById('btnImport').onclick = function(){ document.getElementById('fileInput').click(); };
+
+/* 导入 = 合并：先列出来让你勾，已存在的自动标出来并默认不勾 */
+let importQueue = [];
+let importGroups = [];
+
+function siteKey(o){
+  const h = String(o.homeUrl || '').trim().replace(/\/+$/, '').toLowerCase();
+  return String(o.name || '').trim().toLowerCase() + '|' + h;
+}
+function renderImportList(){
+  const have = {};
+  sites.forEach(function(x){ have[siteKey(x)] = true; });
+  const dups = importQueue.map(function(x){ return !!have[siteKey(x)]; });
+  document.getElementById('impSub').textContent =
+    '文件里共 ' + importQueue.length + ' 个站点' +
+    (dups.filter(Boolean).length ? '，其中 ' + dups.filter(Boolean).length + ' 个本机已有（已标灰，不重复导入）' : '') +
+    '。勾选要加进来的，导入不会动本机现有站点。';
+  document.getElementById('impList').innerHTML = importQueue.map(function(x, i){
+    const dup = dups[i];
+    return '<label class="imp-item' + (dup ? ' dup' : '') + '">' +
+      '<input type="checkbox" data-imp="' + i + '"' + (dup ? ' disabled' : ' checked') + '>' +
+      '<span class="nm">' + esc(x.name) + '</span>' +
+      (dup ? '<span class="dup-tag">已存在</span>' : '') +
+      '<span class="host">' + esc(hostOf(x.homeUrl)) + '</span>' +
+    '</label>';
+  }).join('');
+  updateImportBtn();
+}
+function hostOf(u){
+  try { return new URL(u).host; } catch (e) { return String(u || '').replace(/^https?:\/\//, '').split('/')[0]; }
+}
+function updateImportBtn(){
+  const boxes = [].slice.call(document.querySelectorAll('#impList input[data-imp]'));
+  const n = boxes.filter(function(b){ return b.checked && !b.disabled; }).length;
+  const btn = document.getElementById('impOk');
+  btn.textContent = n ? '导入选中的 ' + n + ' 个' : '没有可导入的';
+  btn.disabled = !n;
+}
 document.getElementById('fileInput').onchange = function(e){
   const f = e.target.files && e.target.files[0];
+  e.target.value = '';
   if (!f) return;
   const reader = new FileReader();
   reader.onload = function(){
     let data;
-    try { data = JSON.parse(reader.result); } catch (err) { alert('导入失败：不是合法的 JSON 文件'); e.target.value = ''; return; }
-    // 兼容两种格式：{sites:[...]} 或直接是数组
+    try { data = JSON.parse(reader.result); } catch (err) { alert('导入失败：不是合法的 JSON 文件'); return; }
     const incoming = Array.isArray(data) ? data : (data && Array.isArray(data.sites) ? data.sites : null);
-    if (!incoming) { alert('导入失败：文件里没有站点数据'); e.target.value = ''; return; }
-    if (incoming.length && !confirm('导入 ' + incoming.length + ' 个站点，将覆盖当前 ' + sites.length + ' 个站点。确定继续？')) {
-      e.target.value = ''; return;
-    }
-    sites = incoming.map(normalizeSite);
-    if (!Array.isArray(data) && Array.isArray(data.groups)) {
-      groups = data.groups.filter(function(g){ return typeof g === 'string' && g && g !== DEFAULT_GROUP; });
-      saveGroups();
-    }
-    if (!Array.isArray(data) && data.title) saveTitle(data.title);
-    filter = 'all';
-    selected.clear();
-    pendingCheckin = null;
-    saveSites();
-    render();
-    toast('已导入 ' + sites.length + ' 个站点');
-    e.target.value = '';
+    if (!incoming || !incoming.length) { alert('导入失败：文件里没有站点数据'); return; }
+    importQueue = incoming.map(normalizeSite);
+    importGroups = (!Array.isArray(data) && Array.isArray(data.groups))
+      ? data.groups.filter(function(g){ return typeof g === 'string' && g && g !== '默认'; })
+      : [];
+    importFileTitle = (!Array.isArray(data) && data.title) ? data.title : null;
+    renderImportList();
+    document.getElementById('maskImport').classList.add('show');
   };
-  reader.onerror = function(){ alert('读取文件失败'); e.target.value = ''; };
+  reader.onerror = function(){ alert('读取文件失败'); };
   reader.readAsText(f);
 };
+let importFileTitle = null;
+document.getElementById('impList').addEventListener('change', updateImportBtn);
+document.getElementById('impAll').onclick = function(){
+  [].slice.call(document.querySelectorAll('#impList input[data-imp]')).forEach(function(b){
+    if (!b.disabled) b.checked = true;
+  });
+  updateImportBtn();
+};
+document.getElementById('impNone').onclick = function(){
+  [].slice.call(document.querySelectorAll('#impList input[data-imp]')).forEach(function(b){ b.checked = false; });
+  updateImportBtn();
+};
+document.getElementById('impCancel').onclick = function(){ document.getElementById('maskImport').classList.remove('show'); };
+document.getElementById('impOk').onclick = function(){
+  const boxes = [].slice.call(document.querySelectorAll('#impList input[data-imp]'));
+  const picked = boxes.filter(function(b){ return b.checked && !b.disabled; })
+    .map(function(b){ return importQueue[Number(b.dataset.imp)]; })
+    .filter(Boolean);
+  if (!picked.length){ toast('没有勾选任何站点'); return; }
+  const usedIds = {};
+  sites.forEach(function(x){ usedIds[x.id] = true; });
+  picked.forEach(function(x){
+    const copy = normalizeSite(x);
+    if (usedIds[copy.id]) copy.id = uid();
+    usedIds[copy.id] = true;
+    sites.push(copy);
+  });
+  importGroups.forEach(function(g){ if (groups.indexOf(g) < 0) groups.push(g); });
+  saveGroups();
+  if (importFileTitle && !mainTitle) saveTitle(importFileTitle);
+  filter = 'all';
+  saveSites();
+  render();
+  document.getElementById('maskImport').classList.remove('show');
+  toast('已合并导入 ' + picked.length + ' 个站点');
+};
+
 document.getElementById('skinPicker').addEventListener('click', function(e){
   const b = e.target.closest('.skin-pick');
   if (b) applySkin(b.dataset.s);
@@ -2635,6 +4201,8 @@ window.__panel = {
   render: render, sites: function(){ return sites; }, applySkin: applySkin,
   isChecked: isChecked, entryUrl: entryUrl, siteOrigin: siteOrigin, today: today,
   cardHTML: cardHTML, maskKey: maskKey, copyText: copyText, openDetail: openDetail,
+  openModels: openModels, loadModels: loadModels,
+  modelRate: function(){ return modelRate; },
   setFilter: function(f){ filter = f; render(); },
   setKeyword: function(k){ keyword = k; render(); },
   markChecked: markChecked, getTitle: getTitle, saveTitle: saveTitle, loadTitle: loadTitle,
