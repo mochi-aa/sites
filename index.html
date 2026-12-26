@@ -1389,14 +1389,6 @@ border:1px solid rgba(255,255,255,.92);
       <div class="tip">new-api 新版站点读余额要带上用户 ID，填了才会发给站点；不影响签到和报价。</div>
     </div>
     <div class="field">
-      <label>余额来源</label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--text)">
-        <input type="checkbox" id="fBalKey" style="width:18px;height:18px;flex:none">
-        <span>没填访问令牌时，用 API 密钥读剩余额度</span>
-      </label>
-      <div class="tip">给生成不了访问令牌的站（比如一条鱼）：改读站点的 /v1/dashboard/billing 接口，数字是「额度余量」，不一定等于钱包余额。填了访问令牌就仍按令牌读。</div>
-    </div>
-    <div class="field">
       <label>备注（选填）</label>
       <textarea id="fNote" placeholder="随便记点什么"></textarea>
     </div>
@@ -1628,7 +1620,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28m';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28n';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -1712,7 +1704,6 @@ function normalizeSite(s){
     consoleUrl: s.consoleUrl || '',
     marketUrl: s.marketUrl || '',
     accessToken: s.accessToken || '',
-    balKey: !!s.balKey,
     uid: String(s.uid || '').trim(),
     proxyUrl: s.proxyUrl || '',
     rateOverride: (isFinite(Number(s.rateOverride)) && Number(s.rateOverride) > 0) ? Number(s.rateOverride) : '',
@@ -2196,7 +2187,7 @@ function readBalCache(){
     const out = {};
     Object.keys(o).forEach(function(k){
       const c = o[k];
-      if (c && (c.src === 'self' || c.src === 'dash') && isFinite(c.bal)) out[k] = c;
+      if (c && c.src === 'self' && isFinite(c.bal)) out[k] = c;
     });
     return out;
   } catch (e) { return {}; }
@@ -2331,7 +2322,7 @@ function pumpCardBal(){
 function primeCardBalances(){
   const list = visibleSites();
   list.forEach(function(s){
-    if (!String(s.accessToken || '').trim() && !s.balKey) return;   // 没填访问令牌、也没开「用密钥读额度」就没有余额可读
+    if (!String(s.accessToken || '').trim()) return;   // 没填访问令牌就没有钱包余额可读
     const c = balCache[s.id];
     if (c){
       paintCardBal(s.id, c);                       // 上次读到多少就一直显示多少，不随时间消失
@@ -2383,91 +2374,13 @@ function isoToday(){
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
-/* 用 sk 密钥读「额度余量」：OpenAI 兼容的两个 billing 接口
-   —— subscription 给「总额度」、usage 给「已用」，相减才是剩余。
-   这两个接口带 CORS 头，网页能直读；站点没开跨域时才走余额代理。 */
-function statusOnce(s){
-  return new Promise(function(res){
-    let done = false;
-    const fin = function(v){ if (done) return; done = true; res(v || null); };
-    try { loadSiteStatus(s, fin); } catch (e) { fin(null); }
-  });
-}
-function fetchQuotaBalance(s, key){
-  const roots = siteRoots(s);
-  const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
-  const TO = proxy ? 14000 : 8000;
-  function urlOf(t){ return proxy ? proxy + '?u=' + encodeURIComponent(t) : t; }
-  const errs = [];
-  function body(j){
-    return (j && j.data && typeof j.data === 'object' && !Array.isArray(j.data)) ? j.data : (j || {});
-  }
-  function one(root){
-    const base = String(root).replace(/\/+$/, '');
-    const sub = base + '/v1/dashboard/billing/subscription';
-    const use = base + '/v1/dashboard/billing/usage?start_date=2024-01-01&end_date=2099-12-31';
-    return fetchOnce({ url: urlOf(sub), key: key, timeout: TO }).then(function(j){
-      const d = body(j);
-      const hard = Number(d.hard_limit_usd != null ? d.hard_limit_usd : d.soft_limit_usd);
-      if (!isFinite(hard)){
-        const e = new Error('no hard_limit'); e.status = 200; e.body = JSON.stringify(j || {}).slice(0, 300);
-        throw e;
-      }
-      return { hard: hard, host: base };
-    }).then(function(r){
-      return fetchOnce({ url: urlOf(use), key: key, timeout: TO }).then(function(j){
-        const c = Number(body(j).total_usage);
-        r.used = isFinite(c) ? c / 100 : 0;      // OpenAI 口径是「分」，除 100 得金额
-        return r;
-      }, function(){ r.used = 0; return r; });   // 用量读不到就按 0 算，至少给个上界
-    });
-  }
-  function seq(k){
-    if (k >= roots.length){
-      const e = errs[errs.length - 1] || new Error('fail');
-      e.__last = true; throw e;
-    }
-    return one(roots[k]).catch(function(e){
-      if (e) e.host = String(roots[k]).replace(/^https?:\/\//, '');
-      errs.push(e);
-      return seq(k + 1);
-    });
-  }
-  return Promise.all([seq(0), statusOnce(s)]).then(function(a){
-    const r = a[0], st = a[1] || readStatusCache()[s.id] || {};
-    // new-api 的 billing 数字是「站点展示货币」：CNY 站要先折回美元，
-    // 后面 moneyOf 会再乘一次汇率，口径才对得上；USD / 自定义货币站本来就是美元
-    const dispType = String(st.dispType || '');
-    const price = Number(st.price);
-    const div = (dispType === 'CNY' && isFinite(price) && price > 0) ? price : 1;
-    const total = r.hard / div;
-    const used = (r.used || 0) / div;
-    return {
-      bal: Math.max(total - used, 0), used: used, total: total, src: 'dash',
-      host: String(r.host).replace(/^https?:\/\//, '')
-    };
-  }).catch(function(e){
-    const status = e && e.status;
-    let kind = 'fail';
-    if (status === 401 || status === 403) kind = 'auth';
-    else if (status === 429) kind = 'rate';
-    else if (status && status >= 500) kind = 'http';
-    else if (!status) kind = proxy ? 'proxy' : 'cors';
-    return { err: kind, msg: (e && (e.serverMsg || e.message)) || '' };
-  });
-}
-
 function fetchBalance(s){
   const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
   const token = String(s.accessToken || '').trim();
   const uid = String(s.uid || '').trim();
   // 钱包余额只能用「访问令牌」读：用 sk 密钥读到的多是密钥自己的剩余额度，
   // 跟站点钱包里的钱对不上，所以没填令牌就干脆不显示，别给个错的数字
-  if (!token){
-    // 生成不了访问令牌的站（如一条鱼）：用户可以在站点编辑里勾「用 API 密钥读剩余额度」
-    if (s.balKey && key) return fetchQuotaBalance(s, key);
-    return Promise.resolve({ err: 'notoken' });
-  }
+  if (!token) return Promise.resolve({ err: 'notoken' });
 
   const roots = siteRoots(s);
   const bases = apiBases(s);
@@ -2753,9 +2666,7 @@ function paintBalValue(res){
   const bal = balUSDOf(site0, res);
   if (!isFinite(bal) || bal >= BAL_UNLIMITED_USD){
     b.innerHTML = '余额 ∞' + BAL_REF_HTML;
-    b.title = (res.src === 'dash'
-        ? '额度口径（用 API 密钥读）：站点把这把密钥设成「无限额度」，接口只回一个占位大数，读不到钱包余额 —— 要数字得在站点后台生成「访问令牌」填进来 · '
-        : '站点返回的余额是占位值（无限额度密钥，或这个域名没给真实钱包余额）') +
+    b.title = '站点返回的余额是占位值（无限额度密钥，或这个域名没给真实钱包余额）' +
       (isFinite(res.quotaRaw) ? ' · quota ' + Math.round(res.quotaRaw).toLocaleString('en-US') : '') +
       (res.host ? ' · 来源 ' + res.host : '') +
       (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * ((readStatusCache()[detailId] || {}).quotaPerUnit || siteQuotaPerUnit || 500000)).toLocaleString('en-US') + ' 代币');
@@ -2767,8 +2678,7 @@ function paintBalValue(res){
   const cny = m.v;
   b.className = 'bal-tag on' + (balThreshold > 0 && cny < balThreshold ? ' low' : '');
   b.innerHTML = '<span class="bal-k">余额</span>' + (m.known ? '' : '≈') + m.sym + money(cny) + BAL_REF_HTML;
-  b.title = (res.src === 'dash' ? '额度口径（总额度 − 已用，用 API 密钥读）· ' : '') +
-    (m.known ? '' : '站点汇率没读到，先按 1 计（点刷新可重试）· ') +
+  b.title = (m.known ? '' : '站点汇率没读到，先按 1 计（点刷新可重试）· ') +
     '余额 ' + Math.round(Math.max(bal, 0) * qpu).toLocaleString('en-US') + ' 代币' +
     (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * qpu).toLocaleString('en-US') + ' 代币');
 }
@@ -2776,7 +2686,7 @@ function paintBalValue(res){
 function loadBalance(s){
   const b = document.getElementById('dBal');
   if (!b) return;
-  if (!String(s.accessToken || '').trim() && !s.balKey){   // 没填访问令牌、也没开「用密钥读额度」就不显示余额
+  if (!String(s.accessToken || '').trim()){   // 没填访问令牌就不显示余额
     b.className = 'bal-tag'; b.textContent = ''; b.title = ''; delete b.dataset.hint;
     return;
   }
@@ -4226,7 +4136,6 @@ function openModal(s){
   document.getElementById('fCheckin').value = s ? s.checkinUrl : '';
   document.getElementById('fToken').value = s ? (s.accessToken || '') : '';
   document.getElementById('fUid').value = s ? (s.uid || '') : '';
-  document.getElementById('fBalKey').checked = !!(s && s.balKey);
   document.getElementById('fNote').value = s ? s.note : '';
   setKind(s ? s.kind : 'checkin');
   // 分组下拉：所有分组 + 「新建分组」入口
@@ -4305,7 +4214,6 @@ document.getElementById('btnSave').onclick = function(){
     apiKeys: apiKeys,
     apiKey: apiKeys[0] ? apiKeys[0].key : '',
     accessToken: document.getElementById('fToken').value.trim(),
-    balKey: document.getElementById('fBalKey').checked,
     uid: document.getElementById('fUid').value.trim(),
     checkinUrl: document.getElementById('fCheckin').value.trim(),
     note: document.getElementById('fNote').value.trim(),
