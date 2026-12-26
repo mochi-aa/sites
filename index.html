@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27u';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27v';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2394,8 +2394,22 @@ function fetchBalance(s){
 
   function userReq(root, withUid){
     const host = String(root).replace(/^https?:\/\//, '').replace(/\/+$/, '');
-    return fetchOnce({ url: urlOf(root + '/api/user/self'), key: auth, uid: withUid ? uid : '', timeout: proxy ? TO_PROXY : TO_DIRECT })
-      .then(function(j){
+    const url = urlOf(root + '/api/user/self');
+    const tries = [
+      { key: auth, uid: withUid ? uid : '' },            // 标准：Bearer + New-Api-User
+      { key: auth, uid: withUid ? uid : '', raw: true }, // 少数站不认 Bearer 前缀
+      { key: auth, uid: '' }                             // 不认用户 ID 头的站
+    ];
+    function attempt(i){
+      const t = tries[i];
+      return fetchOnce({ url: url, key: t.key, uid: t.uid, raw: t.raw, timeout: proxy ? TO_PROXY : TO_DIRECT })
+        .catch(function(e){
+          const retriable = e && (e.status === 400 || e.status === 401 || e.status === 403 || e.status === 405);
+          if (retriable && i < tries.length - 1) return attempt(i + 1);
+          throw e;
+        });
+    }
+    return attempt(0).then(function(j){
         const d = (j && j.data) || {};
         if (d.quota == null) throw new Error('no quota');
         const used = Number(d.used_quota || 0) / BAL_QUOTA_PER_USD;
@@ -2803,7 +2817,7 @@ function fetchOnce(c){
     opt.signal = ctrl.signal;
     timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, c.timeout || 9000);
   }
-  if (c.key) opt.headers.Authorization = 'Bearer ' + c.key;
+  if (c.key) opt.headers.Authorization = c.raw ? String(c.key) : ('Bearer ' + c.key);
   if (c.uid) opt.headers['New-Api-User'] = c.uid;
   return fetch(c.url, opt).then(function(r){
     if (timer) clearTimeout(timer);
