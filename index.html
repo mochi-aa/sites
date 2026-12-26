@@ -1610,7 +1610,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27i';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27j';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2584,6 +2584,8 @@ let modelFilter = 'all';
 let modelVendor = 'all';   // 供应商筛选（全部 / 具体厂商）
 let modelKw = '';
 let modelRate = RATE_DEFAULT;
+let modelProgress = '';                 // 「第 2/7 个地址」这种进度
+let proxyBadUntil = 0;                  // 代理刚超时过就先别再用它，免得每个地址都等十几秒
 let rateAuto = true;                              // 当前汇率是不是站点自己给的
 
 function readStatusCache(){
@@ -2831,18 +2833,22 @@ function parseRatioConfig(j){
   return parsePricing({ data: arr, group_ratio: d.group_ratio || d.group_ratio_config });
 }
 
-function fetchModelData(s){
+function fetchModelData(s, onStep){
   const list = modelCandidates(s);
   let i = 0;
-  const why = { auth: false, blocked: false, status: 0 };
+  const deadline = Date.now() + 26000;   // 整轮最多等 26 秒，到点就收手给结论
+  const why = { auth: false, blocked: false, status: 0, proxyTimeout: false };
   function next(){
-    if (i >= list.length) {
+    if (i >= list.length || Date.now() > deadline) {
       return Promise.resolve({
         items: [],
-        err: why.auth ? 'auth' : (why.blocked ? 'blocked' : 'no-source')
+        err: why.proxyTimeout ? 'proxytimeout'
+          : why.auth ? 'auth'
+          : (why.blocked ? 'blocked' : 'no-source')
       });
     }
     const c = list[i++];
+    if (onStep) onStep(i, list.length);
     function parse(json){
       return c.kind === 'ratio' ? parseRatioConfig(json) : parsePricing(json);
     }
@@ -2859,13 +2865,22 @@ function fetchModelData(s){
       // 用「设置」里的余额代理把这份 JSON 转回来
       const proxy = String(globalProxy || '').trim().replace(/\/+$/, '');
       const crossOrigin = !e || !e.status || e.status === 401 || e.status === 403;
-      if (proxy && crossOrigin){
-        return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, timeout: 15000 })
+      const aborted = !e || (!e.status && /abort/i.test(String((e && (e.message || e.name)) || '')));
+      if (aborted) why.blocked = true;
+      // 代理刚整条超时过，就别再拿后面每个地址去等它十几秒
+      if (proxy && crossOrigin && Date.now() > proxyBadUntil){
+        return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, timeout: 12000 })
           .then(ok)
           .catch(function(e2){
             if (e2 && e2.status === 401) why.auth = true;
             else if (e2 && e2.status) why.status = e2.status;
-            else why.blocked = true;
+            else {
+              why.blocked = true;
+              if (!e2 || /abort/i.test(String((e2 && (e2.message || e2.name)) || ''))){
+                why.proxyTimeout = true;
+                proxyBadUntil = Date.now() + 120000;   // 两分钟内不再用这个代理
+              }
+            }
             return next();
           });
       }
@@ -2956,9 +2971,10 @@ function renderModels(){
 
   const sub = document.getElementById('mSub');
   if (modelLoading && !total){
-    sub.textContent = '正在读取模型与报价…';
+    sub.textContent = '正在读取模型与报价…' + (modelProgress ? '（' + modelProgress + '）' : '');
   } else if (modelErr){
     sub.textContent = modelErr === 'auth' ? '该站点报价需登录'
+      : modelErr === 'proxytimeout' ? '代理没回话'
       : modelErr === 'blocked' ? '连不上站点接口' : '没读到数据';
   } else if (total){
     sub.textContent = (modelPriced ? '共 ' + total + ' 条报价' : '共 ' + total + ' 个模型') +
@@ -3020,7 +3036,11 @@ function renderModels(){
         '解决办法：登录站点 → 个人设置 / 安全设置 → 生成一个「访问令牌」，' +
         '填到该站点的「访问令牌」框里，再点刷新。<br>' +
         '只有 API 密钥（sk-）的话，只能列出模型名，单价看不到。'
-      : modelErr === 'blocked'
+      : modelErr === 'proxytimeout'
+        ? '<b>站点没开跨域，代理想替你取价单，但它十几秒都没回话。</b><br>' +
+          '多半是 workers.dev 在你现在这个网络下连不上。到「设置 → 余额代理」点「测一下」：不通就换个代理地址（有域名的话绑个自定义域名最稳）。<br>' +
+          '顺带一提：不填代理时，只有站点自己开了跨域，价单才能直接读。'
+        : modelErr === 'blocked'
         ? '浏览器没能连上站点接口（跨域被拦、超时或网络不通）。<br>点下面「刷新」再试一次。'
         : '没读到这个站点的报价。<br>它可能不是 new-api / one-api 系，或者接口路径不一样。<br>点下面「刷新」重试。';
     body.innerHTML = '<div class="mmsg">' + msg + '</div>';
@@ -3071,6 +3091,7 @@ function openModels(id){
   modelVendor = 'all';
   modelKw = '';
   modelLoading = false;
+  modelProgress = '';
   modelSeq++;   // 丢掉上一次没回来的请求
 
   const cached = readModelCache()[id];
@@ -3139,10 +3160,16 @@ function loadModels(s, showLoading){
   const seq = ++modelSeq;
   modelLoading = true;
   modelErr = '';
+  modelProgress = '';
   if (showLoading) renderModels();
-  fetchModelData(s).then(function(res){
+  fetchModelData(s, function(step, total){
+    if (seq !== modelSeq) return;
+    modelProgress = step + '/' + total;
+    if (!modelItems.length) renderModels();     // 还没有内容时把进度显示出来
+  }).then(function(res){
     if (seq !== modelSeq) return;   // 卡片已经切到别的站点
     modelLoading = false;
+    modelProgress = '';
     if (res && res.items && res.items.length){
       modelItems = res.items;
       modelGroupRatio = res.groupRatio || 1;
