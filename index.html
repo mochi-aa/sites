@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27t';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27u';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2942,6 +2942,7 @@ function fetchModelData(s, onStep){
   let i = 0;
   const deadline = Date.now() + 26000;   // 整轮最多等 26 秒，到点就收手给结论
   const why = { auth: false, blocked: false, status: 0, proxyTimeout: false };
+  let proxyTriedInRound = false;      // 一轮里最多等一次代理，失败就不反复等
   function next(){
     if (i >= list.length || Date.now() > deadline) {
       return Promise.resolve({
@@ -2972,7 +2973,10 @@ function fetchModelData(s, onStep){
       const aborted = !e || (!e.status && /abort/i.test(String((e && (e.message || e.name)) || '')));
       if (aborted) why.blocked = true;
       // 代理刚整条超时过，就别再拿后面每个地址去等它十几秒
-      if (proxy && crossOrigin && Date.now() > proxyBadUntil){
+      // 这里不理会 proxyBadUntil：那个冷却是为了 37 个站的余额排队，价单只有一次请求，
+      // 被冷却挡掉就会出现「明明配了代理却只有模型名」的情况
+      if (proxy && crossOrigin && !proxyTriedInRound){
+        proxyTriedInRound = true;
         return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, uid: c.uid, timeout: 12000 })
           .then(ok)
           .catch(function(e2){
@@ -3168,7 +3172,11 @@ function renderModels(){
 
   // 只拿到模型名（站点没公开单价）
   if (!modelPriced){
-    body.innerHTML = '<div class="mnotice">这个站点没有公开单价，下面只有模型名。</div>' +
+    const because = modelErr === 'auth' ? '价单接口要登录：这个站把模型广场设成「需登录」，请在卡片里填访问令牌和用户 ID，再点刷新。'
+      : modelErr === 'proxytimeout' ? '价单接口跨域被拦，余额代理也没回话：到「设置 → 余额代理」点「测一下」。'
+      : modelErr === 'blocked' ? '价单接口跨域被拦，而你没配余额代理：到「设置 → 余额代理」填一个（或给站点配代理域名）。'
+      : '这个站点的价单接口没对外开放，面板只能读到模型名。';
+    body.innerHTML = '<div class="mnotice">读不到单价，下面只有模型名。' + esc(because) + '</div>' +
       vis.map(function(m){
         return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div></div>';
       }).join('');
