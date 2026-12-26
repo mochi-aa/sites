@@ -1610,7 +1610,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27l';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27m';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -1747,16 +1747,17 @@ function loadSkin(){
 }
 
 /* 余额代理是全局的：填一次，所有站点共用（老数据里每站点填过的会自动迁移过来） */
-/* 老的 apiproxy.mois1214.workers.dev 在国内被 DNS 污染，已搬到 Pages 上；读到时自动换成新地址 */
-const PROXY_OLD_HOST = 'apiproxy.mois1214.workers.dev';
-const PROXY_NEW_URL = 'https://apiproxy-pages.pages.dev';
+/* 老的 apiproxy.mois1214.workers.dev 在国内被 DNS 污染，已搬到 Pages 上；读到时自动换成新地址。
+   注意：这里只用字面量、不引用文件后段声明的常量，避免初始化顺序（TDZ）把整页脚本带崩。 */
 function loadProxy(){
   let v = '';
   try { v = String(localStorage.getItem(PROXY_KEY) || '').trim(); } catch (e) { return ''; }
-  if (v && v.indexOf(PROXY_OLD_HOST) >= 0) {
-    v = PROXY_NEW_URL;
-    try { localStorage.setItem(PROXY_KEY, v); } catch (e) {}
-  }
+  try {
+    if (v && v.indexOf('apiproxy.mois1214.workers.dev') >= 0) {
+      v = 'https://apiproxy-pages.pages.dev';
+      localStorage.setItem(PROXY_KEY, v);
+    }
+  } catch (e) {}
   return v;
 }
 function saveProxy(){
