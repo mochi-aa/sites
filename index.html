@@ -1334,8 +1334,13 @@ border:1px solid rgba(255,255,255,.92);
       <input id="fCheckin" placeholder="留空自动补全" inputmode="url" autocomplete="off">
     </div>
     <div class="field">
-      <label>访问令牌（选填，读报价用）</label>
+      <label>访问令牌（选填，读余额和报价用）</label>
       <input id="fToken" placeholder="个人设置 · 安全设置里生成" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label>用户 ID（选填，部分站点读余额要）</label>
+      <input id="fUid" placeholder="个人设置里那串数字" inputmode="numeric" autocomplete="off">
+      <div class="tip">new-api 新版站点读余额要带上用户 ID，填了才会发给站点；不影响签到和报价。</div>
     </div>
     <div class="field">
       <label>备注（选填）</label>
@@ -1561,7 +1566,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-26e';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27b';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -1645,6 +1650,7 @@ function normalizeSite(s){
     consoleUrl: s.consoleUrl || '',
     marketUrl: s.marketUrl || '',
     accessToken: s.accessToken || '',
+    uid: String(s.uid || '').trim(),
     proxyUrl: s.proxyUrl || '',
     rateOverride: (isFinite(Number(s.rateOverride)) && Number(s.rateOverride) > 0) ? Number(s.rateOverride) : '',
     checkinUrl: s.checkinUrl || '',
@@ -2108,7 +2114,37 @@ function drow(k, inner){
    ------------------------------------------------------ */
 const BAL_TTL = 60 * 1000;
 const BAL_QUOTA_PER_USD = 500000;
-const balCache = {};
+/* 余额缓存写进 localStorage：下次打开先用上次的值把标签画上去，
+   再在后台悄悄刷新，不用盯着空白等网络 */
+const BAL_CACHE_KEY = 'sites_panel_balcache_v1';
+const BAL_CACHE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;   // 超过 3 天的旧值直接扔掉
+function readBalCache(){
+  try {
+    const o = JSON.parse(localStorage.getItem(BAL_CACHE_KEY) || '{}');
+    return (o && typeof o === 'object') ? o : {};
+  } catch (e) { return {}; }
+}
+const balCache = readBalCache();
+function writeBalCache(){
+  try {
+    const now = Date.now();
+    Object.keys(balCache).forEach(function(k){
+      const c = balCache[k];
+      if (!c || !c.at || now - c.at > BAL_CACHE_MAX_AGE) delete balCache[k];
+    });
+    localStorage.setItem(BAL_CACHE_KEY, JSON.stringify(balCache));
+  } catch (e) {}
+}
+function saveBal(id, res){
+  if (!res || res.err) return;
+  balCache[id] = res;
+  writeBalCache();
+}
+function clearBalCache(){
+  Object.keys(balCache).forEach(function(k){ delete balCache[k]; });
+  writeBalCache();
+}
+writeBalCache();
 let balSeq = 0;
 
 /* 余额提醒阈值（元）：设置里统一配，卡片和详情共用 */
@@ -2123,7 +2159,7 @@ function saveThreshold(v){
 }
 
 /* ---- 卡片上的余额：静默批量读，最多同时 3 个，5 分钟内复用缓存 ---- */
-const CARD_BAL_TTL = 5 * 60 * 1000;
+const CARD_BAL_TTL = 10 * 60 * 1000;
 const cardBalQueue = [];
 let cardBalRunning = 0;
 
@@ -2170,7 +2206,7 @@ function refreshBal(id){
   };
   fetchBalance(s).then(function(res){
     res.at = Date.now();
-    if (!res.err) balCache[id] = res;
+    saveBal(id, res);
     paintCardBal(id, res);
     // 顺手校准汇率再画一次
     loadSiteStatus(s, function(){
@@ -2182,12 +2218,12 @@ function refreshBal(id){
 }
 
 function pumpCardBal(){
-  while (cardBalRunning < 3 && cardBalQueue.length){
+  while (cardBalRunning < 4 && cardBalQueue.length){
     const s = cardBalQueue.shift();
     cardBalRunning++;
     fetchBalance(s).then(function(res){
       res.at = Date.now();
-      if (!res.err) balCache[s.id] = res;
+      saveBal(s.id, res);
       paintCardBal(s.id, res);
       // 顺便把站点汇率读进来，下次换算更准（失败忽略）
       if (!res.err) loadSiteStatus(s, function(){ paintCardBal(s.id, balCache[s.id] || res); });
@@ -2204,7 +2240,10 @@ function primeCardBalances(){
     const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
     if (!key && !s.accessToken) return;
     const c = balCache[s.id];
-    if (c && Date.now() - c.at < CARD_BAL_TTL){ paintCardBal(s.id, c); return; }
+    if (c){
+      paintCardBal(s.id, c);                       // 先用上次的结果画上，别空着等网络
+      if (Date.now() - c.at < CARD_BAL_TTL) return;
+    }
     if (s.__balQ) return;
     s.__balQ = true;
     cardBalQueue.push(s);
@@ -2242,6 +2281,7 @@ function isoToday(){
 function fetchBalance(s){
   const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
   const token = String(s.accessToken || '').trim();
+  const uid = String(s.uid || '').trim();
   if (!key && !token) return Promise.resolve({ err: 'nokey' });
 
   const roots = siteRoots(s);
@@ -2249,53 +2289,89 @@ function fetchBalance(s){
   // 钱包余额只能从 /api/user/self 读，而这个接口多数站点不给跨域；
   // 填了「余额代理」就绕过去（代理把 Authorization 原样转发）
   const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
-  let i = 0;
-  let lastHttp = null;   // 站点回了 4xx/5xx
-  let lastNet  = null;   // 根本没连上（跨域被拦 / 超时 / 网络断）
+  const auth = token || key;
+  const httpErrs = [];   // 站点回了 4xx/5xx（带站点原话）
+  const netErrs  = [];   // 根本没连上（跨域被拦 / 超时 / 网络断）
+  function urlOf(target){ return proxy ? proxy + '?u=' + encodeURIComponent(target) : target; }
   function noteErr(e){
     if (!e) return;
-    if (e.status || /^HTTP /.test(String(e.message || ''))) lastHttp = e;
-    else if (e.message !== 'no quota' && e.message !== 'no hard_limit') lastNet = e;
+    if (e.status) httpErrs.push(e);
+    else if (e.message !== 'no quota' && e.message !== 'no hard_limit') netErrs.push(e);
+  }
+  function serverMsg(){
+    for (var i = 0; i < httpErrs.length; i++){
+      const m = String(httpErrs[i].serverMsg || '').trim();
+      if (m) return m;
+    }
+    return '';
   }
   function errKind(){
-    if (lastHttp && (lastHttp.status === 401 || lastHttp.status === 403)) return 'auth';
-    if (lastNet){
-      const m = String(lastNet.message || lastNet.name || '');
+    for (var i = 0; i < httpErrs.length; i++){
+      const e = httpErrs[i];
+      if (e.status === 429) return 'rate';
+      if (e.status !== 401 && e.status !== 403) continue;
+      const m = String(e.serverMsg || '');
+      if (/NEW[_-]?API[_-]?USER|USER[_-]?ID|用户\s*ID|用户\s*id/i.test(m)) return 'uid';
+      if (/legacy|access.?token|令牌/i.test(m)) return 'authTok';
+    }
+    if (proxy && httpErrs.some(function(e){ return e.status >= 500; })) return 'proxy';
+    if (httpErrs.some(function(e){ return e.status === 401 || e.status === 403; })) return 'auth';
+    if (netErrs.length){
+      const m = String((netErrs[0] && (netErrs[0].message || netErrs[0].name)) || '');
       if (/abort/i.test(m)) return proxy ? 'timeout' : 'net';
       return proxy ? 'proxy' : 'cors';
     }
-    if (lastHttp) return 'http';
+    if (httpErrs.length) return 'http';
     return 'fail';
   }
 
-  // 1) 用户信息接口：钱包余额最准
-  function tryUser(){
-    if (i >= roots.length) return tryBill(0);
-    const target = roots[i++] + '/api/user/self';
-    const url = proxy ? proxy + '?u=' + encodeURIComponent(target) : target;
-    return fetchOnce({ url: url, key: token || key })
+  // 一个域名一个域名地试（不并发轰炸站点，免得被限流），
+  // 拿到真实余额就立刻收；占位值（无限额度）先存着，没有更真的才用它
+  function isRealBal(r){ return !!r && isFinite(r.bal) && r.bal < BAL_UNLIMITED_USD; }
+  let placeholder = null;
+
+  function userReq(root, withUid){
+    return fetchOnce({ url: urlOf(root + '/api/user/self'), key: auth, uid: withUid ? uid : '', timeout: 7000 })
       .then(function(j){
         const d = (j && j.data) || {};
         if (d.quota == null) throw new Error('no quota');
         const used = Number(d.used_quota || 0) / BAL_QUOTA_PER_USD;
         const remain = Number(d.quota) / BAL_QUOTA_PER_USD;
-        return { bal: remain, used: used, total: remain + used, src: 'self' };
-      })
-      .catch(function(e){ noteErr(e); return tryUser(); });
+        return {
+          bal: remain, used: used, total: remain + used, src: 'self',
+          host: String(root).replace(/^https?:\/\//, '').replace(/\/+$/, ''), uidSent: !!withUid
+        };
+      });
   }
 
-  // 2) OpenAI 兼容账单接口
-  function tryBill(n){
-    if (n >= bases.length) return Promise.resolve({ err: errKind(), proxy: !!proxy });
-    const base = bases[n];
-    return fetchOnce({ url: base + '/dashboard/billing/subscription', key: key })
+  function userSeq(k){
+    if (k >= roots.length) return Promise.resolve(placeholder);
+    // 带上 New-Api-User 会多一次跨域预检，代理没放行就会整条失败 —— 退回不带的再试一次
+    function go(withUid){
+      return userReq(roots[k], withUid).then(function(r){
+        if (isRealBal(r)) return r;
+        if (!placeholder) placeholder = r;
+        return userSeq(k + 1);
+      }, function(e){
+        if (withUid) return go(false);
+        noteErr(e);
+        return userSeq(k + 1);
+      });
+    }
+    return go(!!uid);
+  }
+
+  // OpenAI 兼容账单接口：没有 user/self 的站点才走这里
+  function billReq(base){
+    return fetchOnce({ url: base + '/dashboard/billing/subscription', key: key, timeout: 6000 })
       .then(function(j){
         const d = (j && j.data) || j || {};
         const hard = Number(d.hard_limit_usd);
         if (!isFinite(hard)) throw new Error('no hard_limit');
         return fetchOnce({
           url: base + '/dashboard/billing/usage?start_date=2024-01-01&end_date=' + isoToday(),
-          key: key
+          key: key,
+          timeout: 6000
         }).then(function(u){
           const ud = (u && u.data) || u || {};
           const cents = Number(ud.total_usage);
@@ -2308,11 +2384,23 @@ function fetchBalance(s){
         if (r.used != null && r.hard >= r.used){ bal = r.hard - r.used; total = r.hard; }
         else { bal = r.hard; total = r.used != null ? r.hard + r.used : r.hard; }
         return { bal: bal, used: r.used, total: total, src: 'billing' };
-      })
-      .catch(function(e){ noteErr(e); return tryBill(n + 1); });
+      });
+  }
+  function billSeq(n){
+    if (n >= bases.length) return Promise.resolve(null);
+    return billReq(bases[n]).then(function(r){ return r; }, function(e){
+      noteErr(e);
+      return billSeq(n + 1);
+    });
   }
 
-  return tryUser();
+  return userSeq(0).then(function(r){
+    if (r) return r;
+    return billSeq(0);
+  }).then(function(r){
+    if (r) return r;
+    return { err: errKind(), proxy: !!proxy, msg: serverMsg() };
+  });
 }
 
 function f2(n){
@@ -2340,8 +2428,11 @@ const BAL_REF_HTML = '<button class="bal-ref" type="button" data-balref="__detai
 const BAL_ERR = {
   cors:    { short: '需填代理',   hint: '读不到：站点没开跨域，网页直连被拦。到右上角「设置」里填余额代理地址后就能读。' },
   proxy:   { short: '代理不通', hint: '读不到：余额代理连不上（地址错、Worker 被墙或已停用）。去设置里核对代理地址，或稍后重试。' },
-  timeout: { short: '请求超时',     hint: '读不到：余额代理 9 秒没响应，网络不稳，稍后重试即可。' },
+  timeout: { short: '请求超时',     hint: '读不到：余额代理 8 秒没响应，网络不稳，稍后重试即可。' },
   auth:    { short: '密钥无效', hint: '读不到：站点返回 401/403，说明这个密钥或访问令牌无效、已过期。' },
+  authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（该站点已停用旧的 sk- 令牌）。登录站点 → 个人设置 / 安全设置 → 新建一个「访问令牌」，填到站点的「访问令牌」框里，再点刷新。' },
+  rate:    { short: '站点限流', hint: '读不到：站点返回 429，短时间内请求太多被限流了。等一分钟再点余额旁的刷新图标。' },
+  uid:     { short: '要用户ID', hint: '读不到：站点要求带上用户 ID。登录站点 → 个人设置，记下你的用户 ID（通常是数字），填到站点编辑里的「用户 ID」框。' },
   http:    { short: '站点报错', hint: '读不到：站点接口返回了错误状态，稍后再试。' },
   net:     { short: '网络断开', hint: '读不到：手机当前网络不通，连不上站点。' },
   fail:    { short: '读取失败', hint: '读不到：站点没有可用的余额接口，稍后重试。' }
@@ -2357,16 +2448,18 @@ function paintBalance(res){
       return;
     }
     const e = BAL_ERR[res.err] || BAL_ERR.fail;
+    const hint = e.hint + (res.msg ? ' 站点原话：' + res.msg : '');
     b.className = 'bal-tag err';
     b.innerHTML = '<span class="bal-k">余额</span>' + e.short + BAL_REF_HTML;
-    b.title = e.hint;
-    b.dataset.hint = e.hint;   // 手机端点一下看完整说明
+    b.title = hint;
+    b.dataset.hint = hint;   // 手机端点一下看完整说明
     return;
   }
   b.className = 'bal-tag on';
   if (!isFinite(res.bal) || res.bal >= BAL_UNLIMITED_USD){
     b.innerHTML = '余额 ∞' + BAL_REF_HTML;
-    b.title = '这个密钥是无限额度，站点返回的余额是占位值' +
+    b.title = '站点返回的余额是占位值（无限额度密钥，或这个域名没给真实钱包余额）' +
+      (res.host ? ' · 来源 ' + res.host : '') +
       (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * ((readStatusCache()[detailId] || {}).quotaPerUnit || siteQuotaPerUnit || 500000)).toLocaleString('en-US') + ' 代币');
     return;
   }
@@ -2395,11 +2488,12 @@ function loadBalance(s){
     if (cc) paintBalance(cc);
   });
   const c = balCache[s.id];
-  if (c && Date.now() - c.at < BAL_TTL){ paintBalance(c); return; }
+  if (c) paintBalance(c);                        // 有上次的值先画，再后台刷
+  if (c && Date.now() - c.at < BAL_TTL) return;
   const seq = ++balSeq;
   fetchBalance(s).then(function(res){
     res.at = Date.now();
-    if (!res.err) balCache[s.id] = res;
+    saveBal(s.id, res);
     if (seq !== balSeq || detailId !== s.id) return;
     paintBalance(res);
   });
@@ -2542,6 +2636,18 @@ function modelCandidates(s){
   return out;
 }
 
+/* 站点报错时把它的原话抠出来，方便直接在面板里看原因 */
+function serverMsgOf(t){
+  const raw = String(t || '').trim();
+  if (!raw) return '';
+  try {
+    const j = JSON.parse(raw);
+    const m = j && (j.message || j.message_key || j.msg || (j.error && j.error.message));
+    if (m) return String(m);
+  } catch (e) {}
+  return raw.slice(0, 120);
+}
+
 function fetchOnce(c){
   const opt = { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } };
   let ctrl = null;
@@ -2549,15 +2655,24 @@ function fetchOnce(c){
   if (typeof AbortController !== 'undefined') {
     ctrl = new AbortController();
     opt.signal = ctrl.signal;
-    timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, 9000);
+    timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, c.timeout || 9000);
   }
   if (c.key) opt.headers.Authorization = 'Bearer ' + c.key;
+  if (c.uid) opt.headers['New-Api-User'] = c.uid;
   return fetch(c.url, opt).then(function(r){
     if (timer) clearTimeout(timer);
     if (!r.ok) {
-      const err = new Error('HTTP ' + r.status);
-      err.status = r.status;
-      throw err;
+      return r.text().then(function(t){
+        const err = new Error('HTTP ' + r.status);
+        err.status = r.status;
+        err.body = t;
+        err.serverMsg = serverMsgOf(t);
+        throw err;
+      }, function(){
+        const err = new Error('HTTP ' + r.status);
+        err.status = r.status;
+        throw err;
+      });
     }
     return r.json();
   }, function(e){
@@ -3514,6 +3629,7 @@ function openModal(s){
   renderKeyList(s ? s.apiKeys : []);
   document.getElementById('fCheckin').value = s ? s.checkinUrl : '';
   document.getElementById('fToken').value = s ? (s.accessToken || '') : '';
+  document.getElementById('fUid').value = s ? (s.uid || '') : '';
   document.getElementById('fNote').value = s ? s.note : '';
   setKind(s ? s.kind : 'checkin');
   // 分组下拉：所有分组 + 「新建分组」入口
@@ -3592,6 +3708,7 @@ document.getElementById('btnSave').onclick = function(){
     apiKeys: apiKeys,
     apiKey: apiKeys[0] ? apiKeys[0].key : '',
     accessToken: document.getElementById('fToken').value.trim(),
+    uid: document.getElementById('fUid').value.trim(),
     checkinUrl: document.getElementById('fCheckin').value.trim(),
     note: document.getElementById('fNote').value.trim(),
     group: groupName,
@@ -3605,6 +3722,9 @@ document.getElementById('btnSave').onclick = function(){
     sites.push(normalizeSite(Object.assign({ id: uid(), lastCheckin: '', created: today() }, data)));
   }
   saveSites();
+  // 改了令牌 / 用户 ID，旧余额就不能信了，清掉重读
+  const changedId = editingId;
+  if (changedId){ delete balCache[changedId]; writeBalCache(); }
   maskEdit.classList.remove('show');
   render();
 };
@@ -3701,7 +3821,7 @@ document.getElementById('setProxy').addEventListener('change', function(e){
   e.target.value = globalProxy;
   saveProxy();
   toast(globalProxy ? '余额代理已保存，所有站点共用' : '已清空余额代理');
-  Object.keys(balCache).forEach(function(k){ delete balCache[k]; });
+  clearBalCache();
   if (detailId) {
     const s = sites.find(function(x){ return x.id === detailId; });
     if (s) loadBalance(s);
