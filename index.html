@@ -1100,6 +1100,8 @@ border:1px solid rgba(255,255,255,.92);
 .mprice.dyn{font-size:11px;font-weight:800;opacity:.75;line-height:1.25}
 .mprice .sub{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:2px}
 .mprice.none{color:var(--muted);font-weight:500}
+.mprice.np{opacity:.9}
+.mprice.np::after{content:'';display:block;height:0}
 .drow .usd{font-size:10px;font-weight:400;color:var(--muted);margin-left:5px;font-family:inherit}
 .mmsg{padding:26px 2px;font-size:12.5px;color:var(--muted);line-height:1.75;text-align:center}
 .mnotice{
@@ -1611,7 +1613,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28f';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28g';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -3095,6 +3097,18 @@ function groupRatioForModel(m){
   }
   return modelGroupRatio || 1;
 }
+/* 价单被站点锁住（401）时，不少站会把单价直接写进模型名，如 [爱神心0.05次]gemini-3.8-flash、(0.35) */
+function namePriceOf(name){
+  const s = String(name || '');
+  let m = s.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:元|\$|¥)?\s*\/?\s*次/);
+  if (m) return { v: Number(m[1]), unit: '次' };
+  m = s.match(/[（(]\s*([0-9]+(?:\.[0-9]+)?)\s*[)）]\s*$/);
+  if (m) return { v: Number(m[1]), unit: '次' };
+  m = s.match(/([0-9]+(?:\.[0-9]+)?)\s*\/\s*(1M|K)\b/i);
+  if (m) return { v: Number(m[1]), unit: m[2].toUpperCase() };
+  return null;
+}
+
 function modelPriceHTML(m){
   if (!modelPriced) return '';   // 只拿到模型名时不占价格列
   if (m && m.dyn) return '<div class="mprice dyn">动态计费<span class="sub">按站点表达式算，看站点模型广场</span></div>';
@@ -3277,9 +3291,17 @@ function renderModels(){
       : modelErr === 'proxytimeout' ? '价单接口跨域被拦，余额代理也没回话：到「设置 → 余额代理」点「测一下」。'
       : modelErr === 'blocked' ? '价单接口跨域被拦，而你没配余额代理：到「设置 → 余额代理」填一个（或给站点配代理域名）。'
       : '这个站点的价单接口没对外开放，面板只能读到模型名。';
-    body.innerHTML = '<div class="mnotice">读不到单价，下面只有模型名。' + esc(because) + '</div>' +
-      vis.map(function(m){
-        return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div></div>';
+    const parsed = vis.map(function(m){ return { m: m, np: namePriceOf(m.name) }; });
+    const nP = parsed.filter(function(x){ return !!x.np; }).length;
+    body.innerHTML = '<div class="mnotice">' +
+      (nP ? '站点把价单锁了，面板读不到官方单价；带价格的 ' + nP + ' 条是从模型名里的标注解析出来的，名字里没写价的只显示名字。'
+          : '读不到单价，下面只有模型名。' + esc(because)) + '</div>' +
+      parsed.map(function(x){
+        const m = x.m;
+        const price = x.np
+          ? '<div class="mprice np">' + (modelSym || '¥') + money(x.np.v) + '<span class="u">/ ' + esc(x.np.unit) + '</span></div>'
+          : '';
+        return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div>' + price + '</div>';
       }).join('');
     return;
   }
