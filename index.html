@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27s';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27t';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2738,13 +2738,14 @@ function shortDate(ts){
 function modelCandidates(s){
   const out = [];
   const seen = {};
-  function add(url, key, kind){
+  function add(url, key, kind, uid){
     key = key || '';
     kind = kind || 'pricing';
-    const sig = url + '|' + key;
+    uid = uid || '';
+    const sig = url + '|' + key + '|' + uid;
     if (!url || seen[sig]) return;
     seen[sig] = 1;
-    out.push({ url: url, key: key, kind: kind });
+    out.push({ url: url, key: key, kind: kind, uid: uid });
   }
   const apiRaw = String(s.apiUrl || '').trim();
   const api = apiRaw ? safeUrl(apiRaw) : '';
@@ -2764,14 +2765,20 @@ function modelCandidates(s){
   // 不是 sk- 开头的 API 密钥，所以单独留一个字段
   const token = String(s.accessToken || '').trim();
 
+  // 有的站点把模型广场设成「需登录」（status 里 pricing.requireAuth = true），
+  // 匿名读 /api/pricing 直接 401；这种情况下带访问令牌 + 用户 ID 再试（new-api 认这对头）
+  const uid = String(s.uid || '').trim();
   if (root) add(root + '/api/pricing');
   if (origin && origin !== root) add(origin + '/api/pricing');
-  if (root && token) add(root + '/api/pricing', token);
+  if (root && token && uid) add(root + '/api/pricing', token, 'pricing', '');
+  if (root && token) add(root + '/api/pricing', token, 'pricing', uid);
+  if (origin && origin !== root && token) add(origin + '/api/pricing', token, 'pricing', uid);
   if (root) add(root + '/api/ratio_config', '', 'ratio');   // 有的站点关了 /api/pricing，这个还开着
   if (origin && origin !== root) add(origin + '/api/ratio_config', '', 'ratio');
   if (root) add(root + '/v1/models', key);
   if (apiBase) add(apiBase + '/models', key);
   if (root) add(root + '/api/models', key);
+  if (root && token) add(root + '/api/models', token, 'models', uid);
   return out;
 }
 
@@ -2966,7 +2973,7 @@ function fetchModelData(s, onStep){
       if (aborted) why.blocked = true;
       // 代理刚整条超时过，就别再拿后面每个地址去等它十几秒
       if (proxy && crossOrigin && Date.now() > proxyBadUntil){
-        return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, timeout: 12000 })
+        return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, uid: c.uid, timeout: 12000 })
           .then(ok)
           .catch(function(e2){
             if (e2 && e2.status === 401) why.auth = true;
