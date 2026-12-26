@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27v';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27w';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2314,6 +2314,13 @@ function siteRoots(s){
   const api = safeUrl(String(s.apiUrl || '').trim());
   if (api) push(api.replace(/\/+$/, '').replace(/\/v1$/i, ''));
   push(siteOrigin(s.homeUrl));
+  // 有的站 API 地址里带了别的路径（/v1/chat/completions 之类），
+  // 而结算接口只在域名根上，所以最后再拿「裸域名」兜一次，免得一路 404
+  if (api){
+    const bare = api.replace(/\/+$/, '').split('/').slice(0, 3).join('/');
+    push(bare);
+    push(siteOrigin(bare));
+  }
   return out;
 }
 function apiBases(s){
@@ -2418,7 +2425,7 @@ function fetchBalance(s){
           bal: remain, used: used, total: remain + used, src: 'self', quotaRaw: Number(d.quota),
           host: host, uidSent: !!withUid
         };
-      }, function(e){ if (e) e.host = host; throw e; });
+      }, function(e){ if (e) { e.host = host; e.url = root + '/api/user/self'; } throw e; });
   }
 
   function userSeq(k){
@@ -2453,6 +2460,13 @@ function fetchBalance(s){
       const ph = String(proxy || '').replace(/^https?:\/\//, '');
       const th = (netErrs[0] && netErrs[0].host) || (roots[0] && String(roots[0]).replace(/^https?:\/\//, ''));
       msg = '代理 ' + ph + (th ? ' → ' + th : '') + '，等了 ' + Math.round((Date.now() - t0) / 1000) + ' 秒没回应';
+    }
+    if (kind === 'http'){
+      const e0 = httpErrs[0] || {};
+      const path = e0.url ? String(e0.url).replace(/^https?:\/\/[^/]+/i, '') : '';
+      const head = 'HTTP ' + (e0.status || '?') + (path ? ' · ' + path : '');
+      msg = head + (msg ? '（站点原话：' + msg + '）' : '');
+      return { err: kind, proxy: !!proxy, msg: msg, msgPrefix: ' ' };
     }
     return { err: kind, proxy: !!proxy, msg: msg, msgPrefix: msg && !serverMsg() ? ' ' : '' };
   });
