@@ -1628,7 +1628,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28k';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28l';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2487,20 +2487,33 @@ function fetchBalance(s){
     else if (e.message !== 'no quota' && e.message !== 'no hard_limit') netErrs.push(e);
   }
   function serverMsg(){
-    for (var i = 0; i < httpErrs.length; i++){
-      const m = String(httpErrs[i].serverMsg || '').trim();
-      if (m) return m;
+    const all = httpErrs.map(function(e){ return String(e.serverMsg || '').trim(); }).filter(Boolean);
+    // 「没给 New-Api-User」这种话在已经填了 ID 时多半是退到最后一次请求的回声，
+    // 真原因通常在前面那条，先挑它
+    for (var i = 0; i < all.length; i++){
+      if (!/NEW[_-]?API[_-]?USER[^\n]*not provided|New-Api-User header not provided/i.test(all[i])) return all[i];
     }
-    return '';
+    return all[0] || '';
   }
   function errKind(){
+    // 先看站点原话：不少站把错误包在 200 里，只看状态码会误判
+    for (var w = 0; w < httpErrs.length; w++){
+      const mw = String(httpErrs[w].serverMsg || '');
+      if (!mw) continue;
+      if (/不一致|不匹配|mismatch|not match|not the same/i.test(mw)) return 'uidMis';
+      if (/New-Api-User[^\n]*not provided|没有提供[^\n]*New-Api-User/i.test(mw)) return uid ? 'uidDrop' : 'uid';
+      if (/invalid access token|token[^\n]*invalid|令牌无效|无权进行|forbidden/i.test(mw)) return 'authTok';
+    }
     for (var i = 0; i < httpErrs.length; i++){
       const e = httpErrs[i];
       if (e.status === 456 || /\/_guard\//.test(String(e.body || ''))) return 'guard';
       if (e.status === 429) return 'rate';
       if (e.status !== 401 && e.status !== 403) continue;
       const m = String(e.serverMsg || '');
-      if (/NEW[_-]?API[_-]?USER|USER[_-]?ID|用户\s*ID|用户\s*id/i.test(m)) return 'uid';
+      if (/不一致|不匹配|mismatch|not match|not the same/i.test(m)) return 'uidMis';
+      // 填了 ID 还被说「没给 ID」：多半是中转把 New-Api-User 头丢了，别误导成没填
+      if (/New-Api-User[^\n]*not provided|没有提供[^\n]*New-Api-User/i.test(m)) return uid ? 'uidDrop' : 'uid';
+      if (/NEW[_-]?API[_-]?USER|USER[_-]?ID|用户\s*ID|用户\s*id/i.test(m)) return uid ? 'auth' : 'uid';
       if (/legacy|access.?token|令牌/i.test(m)) return 'authTok';
     }
     if (proxy && httpErrs.some(function(e){ return e.status >= 500; })) return 'proxy';
@@ -2522,23 +2535,36 @@ function fetchBalance(s){
   function userReq(root, withUid){
     const host = String(root).replace(/^https?:\/\//, '').replace(/\/+$/, '');
     const url = urlOf(root + '/api/user/self');
-    const tries = [
-      { key: auth, uid: withUid ? uid : '' },            // 标准：Bearer + New-Api-User
-      { key: auth, uid: withUid ? uid : '', raw: true }, // 少数站不认 Bearer 前缀
-      { key: auth, uid: '' }                             // 不认用户 ID 头的站
-    ];
+    const tries = withUid
+      // 填了用户 ID：只试带 ID 的两种写法。再退到「不带 ID」只会换回
+      // 「New-Api-User header not provided」，把真正的错（令牌无效 / ID 不符）盖掉
+      ? [
+          { key: auth, uid: uid },            // 标准：Bearer + New-Api-User
+          { key: auth, uid: uid, raw: true }  // 少数站不认 Bearer 前缀
+        ]
+      : [
+          { key: auth, uid: '' },             // 没填 ID 的站
+          { key: auth, uid: '', raw: true }
+        ];
     function attempt(i){
       const t = tries[i];
       return fetchOnce({ url: url, key: t.key, uid: t.uid, raw: t.raw, timeout: proxy ? TO_PROXY : TO_DIRECT })
         .catch(function(e){
-          const retriable = e && (e.status === 400 || e.status === 401 || e.status === 403 || e.status === 405);
+          const retriable = e && (e.status === 200 || e.status === 400 || e.status === 401 || e.status === 403 || e.status === 405);
           if (retriable && i < tries.length - 1) return attempt(i + 1);
           throw e;
         });
     }
     return attempt(0).then(function(j){
         const d = (j && j.data) || {};
-        if (d.quota == null) throw new Error('no quota');
+        if (d.quota == null){
+          // 有的站 HTTP 200 但 success:false（老版 new-api 就这脾气），原话要留住
+          const em = new Error('no quota');
+          em.status = 200;
+          em.serverMsg = String((j && (j.message || (j.error && j.error.message))) || '');
+          em.body = '';
+          throw em;
+        }
         const qpu = siteQuotaPerUnitOf(s);
         const used = Number(d.used_quota || 0) / qpu;
         const remain = Number(d.quota) / qpu;
@@ -2678,6 +2704,8 @@ const BAL_ERR = {
   auth:    { short: '密钥无效', hint: '读不到：站点返回 401/403，说明这个密钥或访问令牌无效、已过期。' },
   authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（该站点已停用旧的 sk- 令牌）。登录站点 → 个人设置 / 安全设置 → 新建一个「访问令牌」，填到站点的「访问令牌」框里，再点刷新。' },
   rate:    { short: '站点限流', hint: '读不到：站点返回 429，短时间内请求太多被限流了。等一分钟再点余额旁的刷新图标。' },
+  uidDrop: { short: 'ID 被丢', hint: '读不到：已经填了用户 ID，站点却说没收到。多半是余额代理把这个请求头弄丢了 —— 先把「设置 → 余额代理」清空，用直连点一次刷新；直连不行就换一个能转发自定义请求头的代理。' },
+  uidMis:  { short: 'ID 不符', hint: '读不到：站点说这个「用户 ID」和访问令牌不是同一个账号。登录站点 → 个人设置，核对那串数字 ID（不是昵称、不是邮箱），改对再保存。' },
   uid:     { short: '要用户ID', hint: '读不到：站点要求带上用户 ID。登录站点 → 个人设置，记下你的用户 ID（通常是数字），填到站点编辑里的「用户 ID」框。' },
   guard:   { short: '站方拦截', hint: '读不到：站点回了 456 风控页（_guard），说明它挡掉了中转——多数是国内站把境外 / Cloudflare 出口直接拦了。这个站的接口又没开跨域，浏览器直连也读不到，余额只能到站点里看。' },
   http:    { short: '站点报错', hint: '读不到：站点接口返回了错误状态，稍后再试。' },
