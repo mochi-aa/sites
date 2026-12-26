@@ -1662,7 +1662,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28u';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28v';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2417,7 +2417,22 @@ function isoToday(){
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
+/* 直连优先：多数站点自己的 /api/user/self 是开 CORS 的，直接读就行；
+   只有被跨域拦、或站点风控挡住的，才落到「余额代理」那一条路。
+   这样代理只在少数站被用到，中转的调用量和费用都跟着降下来。 */
 function fetchBalance(s){
+  const hasProxy = !!String(globalProxy || s.proxyUrl || '').trim();
+  const tryKinds = ['cors', 'net', 'guard', 'timeout', 'proxy', 'http', 'fail', 'rate'];
+  return fetchBalanceCore(s, false).then(function(r){
+    if (!hasProxy) return r;
+    if (r && !r.err) return r;                                  // 直连拿到了，收工
+    if (!r || tryKinds.indexOf(r.err) < 0) return r;             // 令牌/用户ID 这类错，换出口也没用
+    return fetchBalanceCore(s, true).then(function(r2){
+      return (r2 && !r2.err) ? r2 : (r2 || r);
+    });
+  });
+}
+function fetchBalanceCore(s, useProxy){
   const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
   const token = String(s.accessToken || '').trim();
   const uid = String(s.uid || '').trim();
@@ -2429,7 +2444,7 @@ function fetchBalance(s){
   const bases = apiBases(s);
   // 钱包余额只能从 /api/user/self 读，而这个接口多数站点不给跨域；
   // 填了「余额代理」就绕过去（代理把 Authorization 原样转发）
-  const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
+  const proxy = useProxy ? String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '') : '';
   const auth = token;
   const httpErrs = [];   // 站点回了 4xx/5xx（带站点原话）
   const netErrs  = [];   // 根本没连上（跨域被拦 / 超时 / 网络断）
