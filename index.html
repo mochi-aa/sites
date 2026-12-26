@@ -771,8 +771,9 @@ border:1px solid rgba(255,255,255,.92);
 }
 .ck-list{
   display:flex;flex-direction:column;
-  max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;
-  border-radius:var(--r-btn);background:var(--surface);border:var(--border);
+  max-height:52vh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  /* 圆角写死：液态玻璃皮肤的 --r-btn 是 999px，套上去会把列表撑成大胶囊，越靠边字越被切掉 */
+  border-radius:14px;background:var(--surface);border:var(--border);
 }
 .ck-row{
   display:flex;align-items:center;gap:8px;
@@ -781,7 +782,7 @@ border:1px solid rgba(255,255,255,.92);
 }
 .ck-row:last-child{border-bottom:none}
 .ck-n{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ck-s{flex:none;max-width:58%;text-align:right;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-s{flex:none;max-width:62%;text-align:right;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-s.ok{color:var(--on)}
 .ck-s.alr{color:var(--muted)}
 .ck-s.bad{color:var(--danger)}
@@ -1661,7 +1662,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28t';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28u';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4447,8 +4448,11 @@ function runCheckinAll(){
     listEl.appendChild(row);
   });
   const todo = list.filter(function(s){ return !isChecked(s) && String(s.accessToken || '').trim(); });
-  const skip = list.length - todo.length;
-  let idx = 0, ok = 0, alr = 0, bad = 0, badList = [];
+  // 只数「还没签到、又没填令牌」的，已签到的别重复计一遍
+  const tokenMissing = list.filter(function(s){ return !isChecked(s) && !String(s.accessToken || '').trim(); }).length;
+  // 已经标过签到的先算进「今日已签到」，免得列表一片「已签到」而汇总里显示成「跳过」
+  let idx = 0, ok = 0, bad = 0, badList = [];
+  let alr = list.filter(isChecked).length;
   sumEl.textContent = '正在签到 0/' + todo.length + '…';
   function next(){
     if (idx >= todo.length) return finish();
@@ -4486,8 +4490,11 @@ function runCheckinAll(){
     if (ok) parts.push('签到成功 ' + ok);
     if (alr) parts.push('今日已签到 ' + alr);
     if (bad) parts.push('失败 ' + bad);
-    if (skip) parts.push('跳过 ' + skip);
-    sumEl.textContent = (parts.length ? parts.join(' · ') : '没有可签到的站点') + (badList.length ? '｜失败的可用「逐个打开签到页」兜底' : '');
+    if (tokenMissing) parts.push('没填令牌 ' + tokenMissing);
+    let txt = parts.length ? parts.join(' · ') : '没有可签到的站点';
+    if (badList.length) txt += '｜失败的可用「逐个打开签到页」兜底';
+    else if (!ok && tokenMissing) txt += '｜这些站填上访问令牌就能自动签';
+    sumEl.textContent = txt;
     render();
     if (bad && !ok && !alr) toast('签到失败 ' + bad + ' 个，原因见列表');
     else if (ok) toast('签到成功 ' + ok + ' 个');
