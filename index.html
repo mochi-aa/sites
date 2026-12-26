@@ -945,6 +945,13 @@ border:1px solid rgba(255,255,255,.92);
   white-space:nowrap;
 }
 .bal-tag.err .bal-k{color:var(--muted);opacity:.7;font-weight:600}
+/* 余额还在但这次没刷新成功：数字保留，右侧挂一个小感叹号，点开看原因 */
+.bal-warn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:12px;height:12px;margin-left:3px;border-radius:50%;flex:none;
+  font-size:8.5px;font-weight:800;line-height:1;
+  color:var(--danger);border:1px solid currentColor;
+}
 .bal-tag.on{
   display:inline-flex;align-items:center;
   font-size:11px;font-weight:800;line-height:1;letter-spacing:.02em;
@@ -1131,23 +1138,50 @@ border:1px solid rgba(255,255,255,.92);
 .mrate-tip.manual{color:var(--accent);opacity:1;font-weight:800}
 .mrate-tip.manual::before{opacity:1}
 
+/* 分组倍率胶囊：站点给出多个分组时才出现，宽度跟着内容走 */
+.mgrp{
+  display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;
+  padding:3px 7px;border-radius:999px;
+  background:var(--chip);border:var(--border);
+  font-size:11px;color:var(--muted);white-space:nowrap;
+  transition:background var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
+}
+.mgrp-k{opacity:.92}
+.mgrp select{
+  border:none;background:transparent;outline:none;font-family:inherit;
+  font-size:12px;font-weight:800;color:var(--text);
+  -webkit-appearance:none;appearance:none;
+  padding:0 1px;max-width:6.8em;text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums;
+}
+.mgrp-ar{font-size:8px;opacity:.5;line-height:1;margin-left:-1px}
+
 /* 各皮肤只换胶囊的材质，形状与尺寸保持一致 */
+[data-skin="clay"] .mgrp,[data-skin="neu"] .mgrp,
 [data-skin="clay"] .mrate,[data-skin="neu"] .mrate{
   border:none;background:var(--surface);box-shadow:var(--field-shadow);
 }
+[data-skin="riso"] .mgrp,
 [data-skin="riso"] .mrate{
   border-radius:0;background:var(--surface);
   border:1px solid rgba(37,99,235,.45);
   box-shadow:2px 2px 0 rgba(255,107,157,.35);
 }
+[data-skin="liquid"] .mgrp,
 [data-skin="liquid"] .mrate{
   background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
   border:1px solid rgba(255,255,255,.9);
   box-shadow:0 4px 12px rgba(90,70,90,.07), inset 0 1px 0 rgba(255,255,255,.9);
 }
+[data-skin="foil"] .mgrp,
 [data-skin="foil"] .mrate{
   background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
 }
+.proxy-row{display:flex;align-items:center;gap:8px}
+.proxy-row .field{flex:1;min-width:0}
+.proxy-row .mini-btn{flex:none}
+.tip.tip-ok{color:var(--accent-ink)}
+.tip.tip-bad{color:var(--danger)}
 .ver-row{display:flex;align-items:center;gap:8px}
 .ver-num{flex:1;min-width:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .th-row{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);white-space:nowrap}
@@ -1335,8 +1369,9 @@ border:1px solid rgba(255,255,255,.92);
       <input id="fCheckin" placeholder="留空自动补全" inputmode="url" autocomplete="off">
     </div>
     <div class="field">
-      <label>访问令牌（选填，读余额和报价用）</label>
+      <label>访问令牌（读余额要填，报价也用它）</label>
       <input id="fToken" placeholder="个人设置 · 安全设置里生成" autocomplete="off" spellcheck="false">
+      <div class="tip">不填就不显示余额；这里要的是「访问令牌」，不是 sk- 开头的 API 密钥。</div>
     </div>
     <div class="field">
       <label>用户 ID（选填，部分站点读余额要）</label>
@@ -1397,6 +1432,11 @@ border:1px solid rgba(255,255,255,.92);
     <div class="mchips" id="mVendors"></div>
     <div class="mbody" id="mBody"></div>
     <div class="mfoot">
+      <div class="mgrp" id="mGrpBox" style="display:none">
+        <span class="mgrp-k">分组</span>
+        <select id="mGrp" aria-label="结算分组"></select>
+        <span class="mgrp-ar" aria-hidden="true">▾</span>
+      </div>
       <div class="mrate" id="mRateBox">
         <span class="mrate-eq">1$ =</span>
         <input id="mRate" type="number" step="0.1" min="0" inputmode="decimal" aria-label="汇率">
@@ -1522,10 +1562,13 @@ border:1px solid rgba(255,255,255,.92);
     </div>
     <div class="set-sec">
       <div class="set-h">余额代理（所有站点共用）</div>
-      <div class="field">
-        <input id="setProxy" placeholder="https://xxx.workers.dev" inputmode="url" autocomplete="off" spellcheck="false">
+      <div class="proxy-row">
+        <div class="field">
+          <input id="setProxy" placeholder="https://xxx.workers.dev" inputmode="url" autocomplete="off" spellcheck="false">
+        </div>
+        <button class="mini-btn" id="proxyTest" type="button">测一下</button>
       </div>
-      <div class="tip">只填一次，之后新增站点不用再填；留空则不读钱包余额（余额标签会自动隐藏）。地址末尾不要带斜杠。</div>
+      <div class="tip" id="proxyTip">只填一次，之后新增站点不用再填；留空则不读钱包余额（余额标签会自动隐藏）。地址末尾不要带斜杠。手机上读不到余额时，先点「测一下」看代理通不通。</div>
     </div>
     <div class="set-sec">
       <div class="set-h">余额提醒</div>
@@ -1567,7 +1610,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27d';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27i';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2113,26 +2156,26 @@ function drow(k, inner){
    2) /v1/dashboard/billing/subscription + /usage —— OpenAI 兼容口径，用 sk 密钥，
       这两个接口带跨域头，网页能直接读
    ------------------------------------------------------ */
-const BAL_TTL = 60 * 1000;
 const BAL_QUOTA_PER_USD = 500000;
 /* 余额缓存写进 localStorage：下次打开先用上次的值把标签画上去，
    再在后台悄悄刷新，不用盯着空白等网络 */
-const BAL_CACHE_KEY = 'sites_panel_balcache_v1';
-const BAL_CACHE_MAX_AGE = 3 * 24 * 60 * 60 * 1000;   // 超过 3 天的旧值直接扔掉
+const BAL_CACHE_KEY = 'sites_panel_balcache_v2';   // v1 里有拿 sk 密钥读出来的错值，直接换代
 function readBalCache(){
   try {
     const o = JSON.parse(localStorage.getItem(BAL_CACHE_KEY) || '{}');
-    return (o && typeof o === 'object') ? o : {};
+    if (!o || typeof o !== 'object') return {};
+    const out = {};
+    Object.keys(o).forEach(function(k){
+      const c = o[k];
+      if (c && c.src === 'self' && isFinite(c.bal)) out[k] = c;
+    });
+    return out;
   } catch (e) { return {}; }
 }
 const balCache = readBalCache();
 function writeBalCache(){
   try {
-    const now = Date.now();
-    Object.keys(balCache).forEach(function(k){
-      const c = balCache[k];
-      if (!c || !c.at || now - c.at > BAL_CACHE_MAX_AGE) delete balCache[k];
-    });
+    /* 不再按时间清理：读到过的余额就固定留在卡片上，只有站点被删或令牌被清空才清 */
     localStorage.setItem(BAL_CACHE_KEY, JSON.stringify(balCache));
   } catch (e) {}
 }
@@ -2150,7 +2193,9 @@ let balSeq = 0;
 
 /* 余额提醒阈值（元）：设置里统一配，卡片和详情共用 */
 function loadThreshold(){
-  const v = Number(localStorage.getItem(BAL_TH_KEY));
+  const raw = localStorage.getItem(BAL_TH_KEY);
+  if (raw == null || raw === '') return 5;      // 没设过就是 5 元（Number(null) 会变成 0，别用）
+  const v = Number(raw);
   return isFinite(v) && v >= 0 ? v : 5;
 }
 let balThreshold = loadThreshold();
@@ -2159,8 +2204,8 @@ function saveThreshold(v){
   try { localStorage.setItem(BAL_TH_KEY, String(balThreshold)); } catch (e) {}
 }
 
-/* ---- 卡片上的余额：静默批量读，最多同时 3 个，5 分钟内复用缓存 ---- */
-const CARD_BAL_TTL = 10 * 60 * 1000;
+/* ---- 卡片上的余额：打开网页时静默批量读一遍（最多同时 4 个），
+        读到就固定在卡片上，不做定时刷新、也不因超时把数字擦掉 ---- */
 const cardBalQueue = [];
 let cardBalRunning = 0;
 
@@ -2173,6 +2218,8 @@ function balTextOf(s, res){
 function paintCardBal(id, res){
   const el = grid.querySelector('.card-bal[data-bal="' + id + '"]');
   if (!el) return;
+  /* 刷新/读取失败时保持卡片上已有的数字，只让图标停下，不把余额擦掉 */
+  if ((!res || res.err) && el.textContent) return;
   const s = sites.find(function(x){ return x.id === id; });
   const txt = s ? balTextOf(s, res) : '';
   el.textContent = txt;
@@ -2185,16 +2232,9 @@ function paintCardBal(id, res){
 function refreshBal(id){
   const s = sites.find(function(x){ return x.id === id; });
   if (!s) return;
-  delete balCache[id];
   s.__balQ = false;
   const btns = [].slice.call(document.querySelectorAll('[data-balref="' + id + '"], [data-balref="__detail__"]'));
-  btns.forEach(function(b){ b.classList.add('spin'); });
-  const el = grid.querySelector('.card-bal[data-bal="' + id + '"]');
-  if (el){
-    el.textContent = '';
-    const row = el.closest('.card-balrow');
-    if (row) row.classList.remove('show');
-  }
+  btns.forEach(function(b){ b.classList.add('spin'); });   // 只转图标，卡片上的数字原地留着
   const done = function(res){
     btns.forEach(function(b){ b.classList.remove('spin'); });
     if (detailId === id) paintBalance(res);
@@ -2240,12 +2280,10 @@ function pumpCardBal(){
 function primeCardBalances(){
   const list = visibleSites();
   list.forEach(function(s){
-    const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
-    if (!key && !s.accessToken) return;
+    if (!String(s.accessToken || '').trim()) return;   // 没填访问令牌就没有钱包余额可读
     const c = balCache[s.id];
     if (c){
-      paintCardBal(s.id, c);                       // 先用上次的结果画上，别空着等网络
-      if (Date.now() - c.at < CARD_BAL_TTL) return;
+      paintCardBal(s.id, c);                       // 上次读到多少就一直显示多少，不随时间消失
     }
     if (s.__balQ) return;
     s.__balQ = true;
@@ -2285,16 +2323,21 @@ function fetchBalance(s){
   const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
   const token = String(s.accessToken || '').trim();
   const uid = String(s.uid || '').trim();
-  if (!key && !token) return Promise.resolve({ err: 'nokey' });
+  // 钱包余额只能用「访问令牌」读：用 sk 密钥读到的多是密钥自己的剩余额度，
+  // 跟站点钱包里的钱对不上，所以没填令牌就干脆不显示，别给个错的数字
+  if (!token) return Promise.resolve({ err: 'notoken' });
 
   const roots = siteRoots(s);
   const bases = apiBases(s);
   // 钱包余额只能从 /api/user/self 读，而这个接口多数站点不给跨域；
   // 填了「余额代理」就绕过去（代理把 Authorization 原样转发）
   const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
-  const auth = token || key;
+  const auth = token;
   const httpErrs = [];   // 站点回了 4xx/5xx（带站点原话）
   const netErrs  = [];   // 根本没连上（跨域被拦 / 超时 / 网络断）
+  const TO_DIRECT = 7000, TO_PROXY = 14000;   // 走代理要多过一层，给足时间
+  const t0 = Date.now();
+  let proxyDead = false;                      // 代理一旦超时，就不再拿别的域名去耗时间
   function urlOf(target){ return proxy ? proxy + '?u=' + encodeURIComponent(target) : target; }
   function noteErr(e){
     if (!e) return;
@@ -2334,21 +2377,22 @@ function fetchBalance(s){
   let placeholder = null;
 
   function userReq(root, withUid){
-    return fetchOnce({ url: urlOf(root + '/api/user/self'), key: auth, uid: withUid ? uid : '', timeout: 7000 })
+    const host = String(root).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    return fetchOnce({ url: urlOf(root + '/api/user/self'), key: auth, uid: withUid ? uid : '', timeout: proxy ? TO_PROXY : TO_DIRECT })
       .then(function(j){
         const d = (j && j.data) || {};
         if (d.quota == null) throw new Error('no quota');
         const used = Number(d.used_quota || 0) / BAL_QUOTA_PER_USD;
         const remain = Number(d.quota) / BAL_QUOTA_PER_USD;
         return {
-          bal: remain, used: used, total: remain + used, src: 'self',
-          host: String(root).replace(/^https?:\/\//, '').replace(/\/+$/, ''), uidSent: !!withUid
+          bal: remain, used: used, total: remain + used, src: 'self', quotaRaw: Number(d.quota),
+          host: host, uidSent: !!withUid
         };
-      });
+      }, function(e){ if (e) e.host = host; throw e; });
   }
 
   function userSeq(k){
-    if (k >= roots.length) return Promise.resolve(placeholder);
+    if (k >= roots.length || proxyDead) return Promise.resolve(placeholder);
     // 带上 New-Api-User 会多一次跨域预检，代理没放行就会整条失败 —— 退回不带的再试一次
     function go(withUid){
       return userReq(roots[k], withUid).then(function(r){
@@ -2356,6 +2400,12 @@ function fetchBalance(s){
         if (!placeholder) placeholder = r;
         return userSeq(k + 1);
       }, function(e){
+        if (e && e.status) { noteErr(e); return userSeq(k + 1); }
+        // 代理这条路超时，说明是「手机连不到代理」：换域名、换带不带用户 ID 都一样慢，直接收手报超时
+        if (proxy && /abort/i.test(String((e && e.message) || ''))){
+          noteErr(e); proxyDead = true;
+          return placeholder;
+        }
         if (withUid) return go(false);
         noteErr(e);
         return userSeq(k + 1);
@@ -2364,45 +2414,16 @@ function fetchBalance(s){
     return go(!!uid);
   }
 
-  // OpenAI 兼容账单接口：没有 user/self 的站点才走这里
-  function billReq(base){
-    return fetchOnce({ url: base + '/dashboard/billing/subscription', key: key, timeout: 6000 })
-      .then(function(j){
-        const d = (j && j.data) || j || {};
-        const hard = Number(d.hard_limit_usd);
-        if (!isFinite(hard)) throw new Error('no hard_limit');
-        return fetchOnce({
-          url: base + '/dashboard/billing/usage?start_date=2024-01-01&end_date=' + isoToday(),
-          key: key,
-          timeout: 6000
-        }).then(function(u){
-          const ud = (u && u.data) || u || {};
-          const cents = Number(ud.total_usage);
-          return { hard: hard, used: isFinite(cents) ? cents / 100 : null };
-        }, function(){ return { hard: hard, used: null }; });
-      })
-      .then(function(r){
-        // hard_limit_usd 有的部署给「总额度」，有的给「剩余」，用已用量反推
-        let bal, total;
-        if (r.used != null && r.hard >= r.used){ bal = r.hard - r.used; total = r.hard; }
-        else { bal = r.hard; total = r.used != null ? r.hard + r.used : r.hard; }
-        return { bal: bal, used: r.used, total: total, src: 'billing' };
-      });
-  }
-  function billSeq(n){
-    if (n >= bases.length) return Promise.resolve(null);
-    return billReq(bases[n]).then(function(r){ return r; }, function(e){
-      noteErr(e);
-      return billSeq(n + 1);
-    });
-  }
-
   return userSeq(0).then(function(r){
     if (r) return r;
-    return billSeq(0);
-  }).then(function(r){
-    if (r) return r;
-    return { err: errKind(), proxy: !!proxy, msg: serverMsg() };
+    const kind = errKind();
+    let msg = serverMsg();
+    if (!msg && (kind === 'timeout' || kind === 'proxy')){
+      const ph = String(proxy || '').replace(/^https?:\/\//, '');
+      const th = (netErrs[0] && netErrs[0].host) || (roots[0] && String(roots[0]).replace(/^https?:\/\//, ''));
+      msg = '代理 ' + ph + (th ? ' → ' + th : '') + '，等了 ' + Math.round((Date.now() - t0) / 1000) + ' 秒没回应';
+    }
+    return { err: kind, proxy: !!proxy, msg: msg, msgPrefix: msg && !serverMsg() ? ' ' : '' };
   });
 }
 
@@ -2430,8 +2451,8 @@ const BAL_REF_HTML = '<button class="bal-ref" type="button" data-balref="__detai
 
 const BAL_ERR = {
   cors:    { short: '需填代理',   hint: '读不到：站点没开跨域，网页直连被拦。到右上角「设置」里填余额代理地址后就能读。' },
-  proxy:   { short: '代理不通', hint: '读不到：余额代理连不上（地址错、Worker 被墙或已停用）。去设置里核对代理地址，或稍后重试。' },
-  timeout: { short: '请求超时',     hint: '读不到：余额代理 8 秒没响应，网络不稳，稍后重试即可。' },
+  proxy:   { short: '代理不通', hint: '读不到：余额代理连不上（地址错、Worker 被墙或已停用）。到「设置 → 余额代理」点「测一下」看它通不通。' },
+  timeout: { short: '请求超时',     hint: '读不到：余额代理一直没回话（多半是 workers.dev 被国内网络挡住，或代理已停用）。到「设置 → 余额代理」点「测一下」，通就能读，不通就换个代理地址。' },
   auth:    { short: '密钥无效', hint: '读不到：站点返回 401/403，说明这个密钥或访问令牌无效、已过期。' },
   authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（该站点已停用旧的 sk- 令牌）。登录站点 → 个人设置 / 安全设置 → 新建一个「访问令牌」，填到站点的「访问令牌」框里，再点刷新。' },
   rate:    { short: '站点限流', hint: '读不到：站点返回 429，短时间内请求太多被限流了。等一分钟再点余额旁的刷新图标。' },
@@ -2446,22 +2467,41 @@ function paintBalance(res){
   if (!b) return;
   // 没有密钥/没填代理这类「本来就不该读」的情况，标签收起；其余把原因写在这个位置
   if (!res || res.err){
-    if (!res || res.err === 'nokey'){
+    if (!res || res.err === 'nokey' || res.err === 'notoken'){
       b.className = 'bal-tag'; b.textContent = ''; b.title = ''; delete b.dataset.hint;
       return;
     }
     const e = BAL_ERR[res.err] || BAL_ERR.fail;
-    const hint = e.hint + (res.msg ? ' 站点原话：' + res.msg : '');
+    const hint = e.hint + (res.msg ? (res.msgPrefix != null ? res.msgPrefix : ' 站点原话：') + res.msg : '');
+    const c = detailId ? balCache[detailId] : null;
+    if (c && isFinite(c.bal)){          // 有上次读到的值就先留着，原因缩成一个小感叹号挂在旁边
+      paintBalValue(c);
+      const w = document.createElement('span');
+      w.className = 'bal-warn';
+      w.textContent = '!';
+      b.appendChild(w);
+      b.title = hint;
+      b.dataset.hint = hint;
+      return;
+    }
     b.className = 'bal-tag err';
     b.innerHTML = '<span class="bal-k">余额</span>' + e.short + BAL_REF_HTML;
     b.title = hint;
     b.dataset.hint = hint;   // 手机端点一下看完整说明
     return;
   }
+  paintBalValue(res);
+}
+
+/* 把一次成功的结果画到详情页标签上（数字 / ∞ / 阈值标红） */
+function paintBalValue(res){
+  const b = document.getElementById('dBal');
+  if (!b) return;
   b.className = 'bal-tag on';
   if (!isFinite(res.bal) || res.bal >= BAL_UNLIMITED_USD){
     b.innerHTML = '余额 ∞' + BAL_REF_HTML;
     b.title = '站点返回的余额是占位值（无限额度密钥，或这个域名没给真实钱包余额）' +
+      (isFinite(res.quotaRaw) ? ' · quota ' + Math.round(res.quotaRaw).toLocaleString('en-US') : '') +
       (res.host ? ' · 来源 ' + res.host : '') +
       (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * ((readStatusCache()[detailId] || {}).quotaPerUnit || siteQuotaPerUnit || 500000)).toLocaleString('en-US') + ' 代币');
     return;
@@ -2480,10 +2520,10 @@ function paintBalance(res){
 function loadBalance(s){
   const b = document.getElementById('dBal');
   if (!b) return;
-  b.className = 'bal-tag';
-  b.textContent = '';
-  const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
-  if (!key && !s.accessToken){ return; }
+  if (!String(s.accessToken || '').trim()){   // 没填访问令牌就不显示余额
+    b.className = 'bal-tag'; b.textContent = ''; b.title = ''; delete b.dataset.hint;
+    return;
+  }
   // 顺手把站点汇率读回来（余额标签按站点汇率换算，代币数按站点 quota_per_unit）
   loadSiteStatus(s, function(p){
     if (detailId !== s.id) return;
@@ -2491,8 +2531,7 @@ function loadBalance(s){
     if (cc) paintBalance(cc);
   });
   const c = balCache[s.id];
-  if (c) paintBalance(c);                        // 有上次的值先画，再后台刷
-  if (c && Date.now() - c.at < BAL_TTL) return;
+  if (c) paintBalance(c);                        // 上次的值先画着，再后台刷；刷的过程不清空
   const seq = ++balSeq;
   fetchBalance(s).then(function(res){
     res.at = Date.now();
@@ -2519,6 +2558,23 @@ const MODEL_TTL = 10 * 60 * 1000;   // 缓存 10 分钟，过期后进卡片会�
 let modelSiteId = null;
 let modelItems = [];
 let modelGroupRatio = 1;
+let modelGroups = {};        // 站点给出的分组倍率表 {default:1, vip:.8, ...}
+let modelGroupSel = '';      // 当前选中的分组名
+const MGROUP_KEY = 'sites_panel_mgroup';   // 每个站点记住自己选的分组
+function readGroupSel(){
+  try { const o = JSON.parse(localStorage.getItem(MGROUP_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+  catch (e) { return {}; }
+}
+function saveGroupSel(id, g){
+  const all = readGroupSel();
+  if (g) all[id] = g; else delete all[id];
+  try { localStorage.setItem(MGROUP_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function groupLabel(g){ return g === 'default' ? '默认' : g; }
+function groupRatioOf(g){
+  const v = Number(modelGroups[g]);
+  return isFinite(v) && v > 0 ? v : 1;
+}
 let modelPriced = false;
 let modelAt = 0;
 let modelErr = '';
@@ -2606,12 +2662,13 @@ function shortDate(ts){
 function modelCandidates(s){
   const out = [];
   const seen = {};
-  function add(url, key){
+  function add(url, key, kind){
     key = key || '';
+    kind = kind || 'pricing';
     const sig = url + '|' + key;
     if (!url || seen[sig]) return;
     seen[sig] = 1;
-    out.push({ url: url, key: key });
+    out.push({ url: url, key: key, kind: kind });
   }
   const apiRaw = String(s.apiUrl || '').trim();
   const api = apiRaw ? safeUrl(apiRaw) : '';
@@ -2634,6 +2691,8 @@ function modelCandidates(s){
   if (root) add(root + '/api/pricing');
   if (origin && origin !== root) add(origin + '/api/pricing');
   if (root && token) add(root + '/api/pricing', token);
+  if (root) add(root + '/api/ratio_config', '', 'ratio');   // 有的站点关了 /api/pricing，这个还开着
+  if (origin && origin !== root) add(origin + '/api/ratio_config', '', 'ratio');
   if (root) add(root + '/v1/models', key);
   if (apiBase) add(apiBase + '/models', key);
   if (root) add(root + '/api/models', key);
@@ -2693,16 +2752,18 @@ function parsePricing(j){
     : (j && Array.isArray(j.models)) ? j.models
     : [];
   let gr = 1;
+  const groups = {};                  // 站点给了几个分组就都留着，弹窗里可切换
   const grMap = j && j.group_ratio;
   if (grMap && typeof grMap === 'object'){
+    Object.keys(grMap).forEach(function(k){
+      const v = Number(grMap[k]);
+      if (isFinite(v) && v > 0) groups[k] = v;
+    });
     const d = Number(grMap['default']);
     if (isFinite(d) && d > 0) gr = d;
     else {
-      const ks = Object.keys(grMap);
-      for (let i = 0; i < ks.length; i++){
-        const v = Number(grMap[ks[i]]);
-        if (isFinite(v) && v > 0) { gr = v; break; }
-      }
+      const ks = Object.keys(groups);
+      if (ks.length) gr = groups[ks[0]];
     }
   }
   const items = [];
@@ -2741,8 +2802,33 @@ function parsePricing(j){
   return {
     items: uniq,
     groupRatio: gr,
+    groups: groups,
     priced: uniq.some(function(m){ return m.mp > 0 || m.mr > 0; })
   };
+}
+
+/* /api/ratio_config 返回的是三张表（model_ratio / completion_ratio / model_price），
+   拼成 /api/pricing 那种条目再走同一套换算 */
+function parseRatioConfig(j){
+  const d = (j && j.data) || j || {};
+  const mr = d.model_ratio || {};
+  const cr = d.completion_ratio || {};
+  const mp = d.model_price || {};
+  if (!mr || typeof mr !== 'object') return { items: [], groupRatio: 1, groups: {}, priced: false };
+  const names = {};
+  Object.keys(mr).forEach(function(n){ names[n] = 1; });
+  Object.keys(mp || {}).forEach(function(n){ names[n] = 1; });
+  const arr = Object.keys(names).map(function(n){
+    const price = Number(mp[n]);
+    return {
+      model_name: n,
+      model_ratio: Number(mr[n]) || 0,
+      completion_ratio: Number(cr[n]) || 0,
+      model_price: isFinite(price) ? price : 0,
+      quota_type: (isFinite(price) && price > 0) ? 1 : 0
+    };
+  });
+  return parsePricing({ data: arr, group_ratio: d.group_ratio || d.group_ratio_config });
 }
 
 function fetchModelData(s){
@@ -2757,16 +2843,35 @@ function fetchModelData(s){
       });
     }
     const c = list[i++];
-    return fetchOnce(c).then(function(json){
-      const res = parsePricing(json);
-      if (res.items.length) { res.src = c.url; return res; }
+    function parse(json){
+      return c.kind === 'ratio' ? parseRatioConfig(json) : parsePricing(json);
+    }
+    function ok(json){
+      const res = parse(json);
+      if (res.items.length) { res.src = c.url; res.proxied = !!c.proxied; return res; }
       return next();
-    }).catch(function(e){
+    }
+    function fail(e){
       if (e && e.status === 401) why.auth = true;
       else if (e && e.status) why.status = e.status;
       else why.blocked = true;   // TypeError（跨域被拦）、超时、断网
+      // 站点其实公开了价单、只是没给跨域头（例如 api.jiuzhan.top）：
+      // 用「设置」里的余额代理把这份 JSON 转回来
+      const proxy = String(globalProxy || '').trim().replace(/\/+$/, '');
+      const crossOrigin = !e || !e.status || e.status === 401 || e.status === 403;
+      if (proxy && crossOrigin){
+        return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, timeout: 15000 })
+          .then(ok)
+          .catch(function(e2){
+            if (e2 && e2.status === 401) why.auth = true;
+            else if (e2 && e2.status) why.status = e2.status;
+            else why.blocked = true;
+            return next();
+          });
+      }
       return next();
-    });
+    }
+    return fetchOnce(c).then(ok, fail);
   }
   return next();
 }
@@ -2817,7 +2922,34 @@ function vendorOf(name){
   return '其他';
 }
 
+/* 分组倍率下拉：一个站点可能给了 default/vip/svip 多个倍率，
+   选哪个就直接按哪个换算（每个站点记住自己的选择） */
+function renderGroupBox(){
+  const box = document.getElementById('mGrpBox');
+  const sel = document.getElementById('mGrp');
+  if (!box || !sel) return;
+  const names = Object.keys(modelGroups).filter(function(k){ return Number(modelGroups[k]) > 0; });
+  names.sort(function(a, b){
+    if (a === 'default') return -1;
+    if (b === 'default') return 1;
+    return modelGroups[a] - modelGroups[b] || (a < b ? -1 : 1);
+  });
+  if (modelGroupSel && names.indexOf(modelGroupSel) < 0) modelGroupSel = '';
+  if (!modelGroupSel && names.length) modelGroupSel = names.indexOf('default') >= 0 ? 'default' : names[0];
+  if (modelGroupSel) modelGroupRatio = groupRatioOf(modelGroupSel);
+  const show = modelPriced && names.length > 1;
+  box.style.display = show ? '' : 'none';
+  if (!show) return;
+  sel.innerHTML = names.map(function(k){
+    const r = Number(modelGroups[k]);
+    const rt = String(Math.round(r * 1000) / 1000);
+    return '<option value="' + esc(k) + '">' + esc(groupLabel(k)) + ' ' + rt + '×</option>';
+  }).join('');
+  sel.value = modelGroupSel;
+}
+
 function renderModels(){
+  renderGroupBox();
   const total = modelItems.length;
   const nCall = modelItems.filter(function(m){ return m.qt === 1; }).length;
   const nTok = total - nCall;
@@ -2942,13 +3074,15 @@ function openModels(id){
   modelSeq++;   // 丢掉上一次没回来的请求
 
   const cached = readModelCache()[id];
+  modelGroupSel = readGroupSel()[id] || '';
   if (cached && Array.isArray(cached.items) && cached.items.length){
     modelItems = cached.items;
     modelGroupRatio = cached.groupRatio || 1;
+    modelGroups = (cached.groups && typeof cached.groups === 'object') ? cached.groups : {};
     modelPriced = !!cached.priced;
     modelAt = cached.at || 0;
   } else {
-    modelItems = []; modelGroupRatio = 1; modelPriced = false; modelAt = 0;
+    modelItems = []; modelGroupRatio = 1; modelGroups = {}; modelPriced = false; modelAt = 0;
   }
 
   document.getElementById('mName').textContent = s.name;
@@ -3012,10 +3146,15 @@ function loadModels(s, showLoading){
     if (res && res.items && res.items.length){
       modelItems = res.items;
       modelGroupRatio = res.groupRatio || 1;
+      modelGroups = (res.groups && typeof res.groups === 'object') ? res.groups : {};
+      if (modelGroupSel && !(Number(modelGroups[modelGroupSel]) > 0)){
+        modelGroupSel = '';                       // 换了价单/站点后原来的分组可能没了
+        saveGroupSel(s.id, '');
+      }
       modelPriced = !!res.priced;
       modelAt = Date.now();
       writeModelCache(s.id, {
-        items: modelItems, groupRatio: modelGroupRatio,
+        items: modelItems, groupRatio: modelGroupRatio, groups: modelGroups,
         priced: modelPriced, at: modelAt, src: res.src || ''
       });
     } else if (!modelItems.length){
@@ -3035,6 +3174,12 @@ document.getElementById('mRefresh').onclick = function(){
   loadModels(s, true);
   toast('正在重新读取');
 };
+document.getElementById('mGrp').addEventListener('change', function(e){
+  modelGroupSel = e.target.value;
+  saveGroupSel(modelSiteId, modelGroupSel);
+  modelGroupRatio = groupRatioOf(modelGroupSel);
+  renderModels();
+});
 document.getElementById('mKw').addEventListener('input', function(e){
   modelKw = e.target.value.trim();
   renderModels();
@@ -3814,11 +3959,55 @@ document.getElementById('modeShortcut').onclick = function(){
 
 /* 皮肤 */
 document.getElementById('btnSkin').onclick = function(){
+  const vn = document.getElementById('verNum');
+  if (vn) vn.textContent = '当前 ' + BUILD;
   document.getElementById('setProxy').value = globalProxy;
   document.getElementById('setBalTh').value = String(balThreshold);
+  const pt = document.getElementById('proxyTip');
+  if (pt && !pt.dataset.keep){
+    pt.className = 'tip';
+    pt.textContent = '只填一次，之后新增站点不用再填；留空则不读钱包余额（余额标签会自动隐藏）。地址末尾不要带斜杠。手机上读不到余额时，先点「测一下」看代理通不通。';
+  }
   sizeThInput();
   maskSkin.classList.add('show');
   if (Date.now() - verCheckedAt > 5 * 60 * 1000) checkVersion(false);
+};
+/* 代理自检：随便挑一个站点的 /api/status 让代理去取，看回不回得来、多少毫秒 */
+document.getElementById('proxyTest').onclick = function(){
+  const btn = this;
+  const tip = document.getElementById('proxyTip');
+  const p = String(document.getElementById('setProxy').value || '').trim().replace(/\/+$/, '');
+  if (!p){
+    tip.className = 'tip tip-bad';
+    tip.textContent = '先填代理地址，再点「测一下」。';
+    return;
+  }
+  const target = (function(){
+    for (let i = 0; i < sites.length; i++){
+      const r = siteRoots(sites[i]);
+      if (r.length) return r[0].replace(/\/+$/, '') + '/api/status';
+    }
+    return '';
+  })();
+  const url = p + '?u=' + encodeURIComponent(target || 'https://example.com/');
+  const t0 = Date.now();
+  btn.disabled = true;
+  tip.className = 'tip';
+  tip.textContent = '正在测…';
+  fetchOnce({ url: url, timeout: 12000 }).then(function(){
+    const ms = Date.now() - t0;
+    tip.className = 'tip tip-ok';
+    tip.textContent = '代理通，用时 ' + ms + ' 毫秒' + (ms > 3000 ? '（偏慢，读余额会等一会儿）' : '') + '。';
+  }, function(e){
+    const ms = Date.now() - t0;
+    const ab = /abort/i.test(String((e && e.message) || ''));
+    tip.className = 'tip tip-bad';
+    tip.textContent = ab
+      ? '代理 ' + Math.round(ms / 1000) + ' 秒没回应：这个地址在你的网络下连不上（workers.dev 常被挡），换一个代理地址试试。'
+      : '代理返回了错误（' + ((e && (e.status ? 'HTTP ' + e.status : e.message)) || '连不上') + '）。地址写对了吗？末尾不要带斜杠。';
+  }).then(function(){
+    btn.disabled = false;
+  });
 };
 document.getElementById('setProxy').addEventListener('change', function(e){
   globalProxy = String(e.target.value || '').trim().replace(/\/+$/, '');
