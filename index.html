@@ -1564,7 +1564,7 @@ border:1px solid rgba(255,255,255,.92);
       <div class="set-h">余额代理（所有站点共用）</div>
       <div class="proxy-row">
         <div class="field">
-          <input id="setProxy" placeholder="https://xxx.workers.dev" inputmode="url" autocomplete="off" spellcheck="false">
+          <input id="setProxy" placeholder="https://xxx.pages.dev" inputmode="url" autocomplete="off" spellcheck="false">
         </div>
         <button class="mini-btn" id="proxyTest" type="button">测一下</button>
       </div>
@@ -1610,7 +1610,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27k';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27l';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -1747,8 +1747,17 @@ function loadSkin(){
 }
 
 /* 余额代理是全局的：填一次，所有站点共用（老数据里每站点填过的会自动迁移过来） */
+/* 老的 apiproxy.mois1214.workers.dev 在国内被 DNS 污染，已搬到 Pages 上；读到时自动换成新地址 */
+const PROXY_OLD_HOST = 'apiproxy.mois1214.workers.dev';
+const PROXY_NEW_URL = 'https://apiproxy-pages.pages.dev';
 function loadProxy(){
-  try { return String(localStorage.getItem(PROXY_KEY) || '').trim(); } catch (e) { return ''; }
+  let v = '';
+  try { v = String(localStorage.getItem(PROXY_KEY) || '').trim(); } catch (e) { return ''; }
+  if (v && v.indexOf(PROXY_OLD_HOST) >= 0) {
+    v = PROXY_NEW_URL;
+    try { localStorage.setItem(PROXY_KEY, v); } catch (e) {}
+  }
+  return v;
 }
 function saveProxy(){
   try { localStorage.setItem(PROXY_KEY, globalProxy); } catch (e) {}
@@ -2458,7 +2467,7 @@ const BAL_REF_HTML = '<button class="bal-ref" type="button" data-balref="__detai
 const BAL_ERR = {
   cors:    { short: '需填代理',   hint: '读不到：站点没开跨域，网页直连被拦。到右上角「设置」里填余额代理地址后就能读。' },
   proxy:   { short: '代理不通', hint: '读不到：余额代理连不上（地址错、Worker 被墙或已停用）。到「设置 → 余额代理」点「测一下」看它通不通。' },
-  timeout: { short: '请求超时',     hint: '读不到：余额代理一直没回话（多半是 workers.dev 被国内网络挡住，或代理已停用）。到「设置 → 余额代理」点「测一下」，通就能读，不通就换个代理地址。' },
+  timeout: { short: '请求超时',     hint: '读不到：余额代理一直没回话（代理地址被网络挡住，或代理已停用）。到「设置 → 余额代理」点「测一下」，通就能读，不通就换个代理地址。' },
   auth:    { short: '密钥无效', hint: '读不到：站点返回 401/403，说明这个密钥或访问令牌无效、已过期。' },
   authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（该站点已停用旧的 sk- 令牌）。登录站点 → 个人设置 / 安全设置 → 新建一个「访问令牌」，填到站点的「访问令牌」框里，再点刷新。' },
   rate:    { short: '站点限流', hint: '读不到：站点返回 429，短时间内请求太多被限流了。等一分钟再点余额旁的刷新图标。' },
@@ -3044,7 +3053,7 @@ function renderModels(){
         '只有 API 密钥（sk-）的话，只能列出模型名，单价看不到。'
       : modelErr === 'proxytimeout'
         ? '<b>站点没开跨域，代理想替你取价单，但它十几秒都没回话。</b><br>' +
-          '多半是 workers.dev 在你现在这个网络下连不上。到「设置 → 余额代理」点「测一下」：不通就换个代理地址（有域名的话绑个自定义域名最稳）。<br>' +
+          '多半是代理地址在你现在这个网络下连不上。到「设置 → 余额代理」点「测一下」：不通就换个代理地址（*.pages.dev 一般能通，绑定自定义域名更稳）。<br>' +
           '顺带一提：不填代理时，只有站点自己开了跨域，价单才能直接读。'
         : modelErr === 'blocked'
         ? '浏览器没能连上站点接口（跨域被拦、超时或网络不通）。<br>点下面「刷新」再试一次。'
@@ -4036,7 +4045,7 @@ document.getElementById('proxyTest').onclick = function(){
     const ab = /abort/i.test(String((e && e.message) || ''));
     tip.className = 'tip tip-bad';
     tip.textContent = ab
-      ? '代理 ' + Math.round(ms / 1000) + ' 秒没回应：这个地址在你的网络下连不上（workers.dev 常被挡），换一个代理地址试试。'
+      ? '代理 ' + Math.round(ms / 1000) + ' 秒没回应：这个地址在你现在这个网络下连不上，换一个代理地址试试。'
       : '代理返回了错误（' + ((e && (e.status ? 'HTTP ' + e.status : e.message)) || '连不上') + '）。地址写对了吗？末尾不要带斜杠。';
   }).then(function(){
     btn.disabled = false;
