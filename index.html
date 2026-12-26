@@ -1053,6 +1053,13 @@ border:1px solid rgba(255,255,255,.92);
 .mhead-main{flex:1;min-width:0}
 .mhead h2{font-size:17px;line-height:1.25;word-break:break-all}
 .msub{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5}
+.mhead-main h2{display:inline-block;vertical-align:middle}
+.mratio{
+  display:none;margin-left:8px;padding:2px 7px;border-radius:999px;
+  background:var(--chip);border:var(--border);
+  font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;
+  font-variant-numeric:tabular-nums;vertical-align:middle;
+}
 .msearch{flex:none;padding:0 16px 8px}
 .msearch input{
   width:100%;padding:9px 12px;border-radius:var(--r-btn);
@@ -1421,7 +1428,7 @@ border:1px solid rgba(255,255,255,.92);
   <div class="modal">
     <div class="mhead">
       <div class="mhead-main">
-        <h2 id="mName">站点</h2>
+        <h2 id="mName">站点</h2><span class="mratio" id="mRatio"></span>
         <div class="msub" id="mSub"></div>
       </div>
       <button class="detail-close" id="mClose" aria-label="关闭">
@@ -1613,7 +1620,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28i';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28j';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2717,6 +2724,8 @@ let modelKw = '';
 let modelRate = RATE_DEFAULT;
 let modelSym = '¥';          // 报价用的货币符号（站点是自定义货币就跟着站点，如 🐾）
 let modelSymOnly = false;     // 符号站（USD / CUSTOM）：照抄站点数字，不换算汇率
+let modelDispType = '';       // 站点自己的展示类型：CNY / USD / CUSTOM
+let modelCurRate = 1;         // CUSTOM 站的充值比例：1 美元 = 多少个站点代币
 let rateKnown = false;      // 汇率到底是「站点给的」还是「默认值」
 let modelProgress = '';                 // 「第 2/7 个地址」这种进度
 let proxyBadUntil = 0;                  // 代理刚超时过就先别再用它，免得每个地址都等十几秒
@@ -3379,7 +3388,9 @@ function openModels(id){
   else if (usdRateOf(st) != null){ modelRate = usdRateOf(st); rateKnown = true; }
   else { modelRate = RATE_DEFAULT; rateKnown = false; }
   modelSym = siteSymOf(st);
-  modelSymOnly = !!(st && (String(st.dispType || '') === 'USD' || String(st.dispType || '') === 'CUSTOM'));
+  modelDispType = String((st && st.dispType) || '');
+  modelCurRate = (st && isFinite(Number(st.curRate)) && Number(st.curRate) > 0) ? Number(st.curRate) : 1;
+  modelSymOnly = !!(st && (modelDispType === 'USD' || modelDispType === 'CUSTOM'));
   if (st && st.quotaPerUnit > 0) siteQuotaPerUnit = st.quotaPerUnit;
   syncRateBox();
 
@@ -3396,7 +3407,9 @@ function openModels(id){
       rateKnown = true;
     }
     modelSym = siteSymOf(payload);
-    modelSymOnly = (String(payload.dispType || '') === 'USD' || String(payload.dispType || '') === 'CUSTOM');
+    modelDispType = String(payload.dispType || '');
+    modelCurRate = (isFinite(Number(payload.curRate)) && Number(payload.curRate) > 0) ? Number(payload.curRate) : 1;
+    modelSymOnly = (modelDispType === 'USD' || modelDispType === 'CUSTOM');
     syncRateBox();
     renderModels();
   });
@@ -3405,6 +3418,15 @@ function openModels(id){
   const stale = !modelAt || (Date.now() - modelAt > MODEL_TTL);
   if (stale && !modelItems.length) loadModels(s, true);
   else if (stale) loadModels(s, false);
+}
+
+function syncRatioTag(){
+  const el = document.getElementById('mRatio');
+  if (!el) return;
+  const show = modelSymOnly && modelDispType === 'CUSTOM' && modelCurRate > 1;
+  if (!show){ el.style.display = 'none'; el.textContent = ''; return; }
+  el.style.display = 'inline-block';
+  el.textContent = '1$ = ' + (Math.round(modelCurRate * 100) / 100) + ' ' + (modelSym || '代币');
 }
 
 function syncRateBox(){
@@ -3418,13 +3440,14 @@ function syncRateBox(){
     if (un) un.textContent = modelSymOnly ? (' ' + (modelSym || '¥') + ' 计价') : '元';
     if (input) input.style.display = modelSymOnly ? 'none' : '';
   }
+  syncRatioTag();
   const val = String(Math.round(modelRate * 100) / 100);
   if (input) {
     input.value = val;
     input.style.width = Math.max(3, val.length) + 'ch';   // 位数多了自动放宽，不裁字
   }
   if (tip) {
-    // 符号站不换算汇率，来源标签就不必了，只留「站点按 $ 计价」
+    // 站点用代币计价时，把「充值比例」写出来，方便对着站点控制台核对
     tip.style.display = modelSymOnly ? 'none' : '';
     tip.textContent = !rateAuto ? '手动' : (rateKnown ? '站点' : '默认');
     tip.classList.toggle('manual', !rateAuto);
