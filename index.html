@@ -758,10 +758,35 @@ border:1px solid rgba(255,255,255,.92);
   align-self:center;              /* 即使内容变高也保持居中 */
   line-height:1;
 }
-.mode-item .mi-body{flex:1;min-width:0}
-.mode-item .mi-t{font-size:13.5px;font-weight:700;line-height:1.3;margin-bottom:3px}
-.mode-item .mi-d{font-size:11px;color:var(--muted);line-height:1.55}
+.mode-item .mi-body{flex:1;min-width:0;display:flex;flex-direction:column}
+.mode-item .mi-t{display:block;font-size:13.5px;font-weight:700;line-height:1.3;margin-bottom:3px}
+.mode-item .mi-d{display:block;font-size:11px;color:var(--muted);line-height:1.55}
 .mode-item.recommended .mi-ico{background:var(--accent);color:var(--accent-ink)}
+
+/* 自动签到的过程与结果 */
+.ck-run{display:flex;flex-direction:column;gap:8px}
+.ck-sum{
+  font-size:11.5px;color:var(--muted);line-height:1.5;
+  padding:0 2px 2px;
+}
+.ck-list{
+  display:flex;flex-direction:column;
+  max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:var(--r-btn);background:var(--surface);border:var(--border);
+}
+.ck-row{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 11px;font-size:12px;line-height:1.4;
+  border-bottom:1px solid var(--line);
+}
+.ck-row:last-child{border-bottom:none}
+.ck-n{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-s{flex:none;max-width:58%;text-align:right;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-s.ok{color:var(--on)}
+.ck-s.alr{color:var(--muted)}
+.ck-s.bad{color:var(--danger)}
+.ck-row .ck-s.bad{white-space:normal;overflow:visible;text-overflow:clip}
+.ck-row.running .ck-s{color:var(--accent)}
 
 /* 悬浮按钮（新增）：固定右下，与左下的一键签到齐平 */
 .fab{
@@ -1467,24 +1492,35 @@ border:1px solid rgba(255,255,255,.92);
 <div class="mask" id="maskCheckin">
   <div class="modal">
     <h2>一键签到</h2>
-    <div class="mode-list">
-      <button class="mode-item recommended" id="modeOpenAll">
+    <div class="mode-list" id="ckModes">
+      <button class="mode-item recommended" id="modeAuto">
         <span class="mi-ico">1</span>
         <span class="mi-body">
+          <span class="mi-t">自动签到</span>
+          <span class="mi-d">用各站已填的「访问令牌」直接调签到接口，一次点完全部。没填令牌的站点自动跳过，失败会写清原因。</span>
+        </span>
+      </button>
+      <button class="mode-item" id="modeOpenAll">
+        <span class="mi-ico">2</span>
+        <span class="mi-body">
           <span class="mi-t">逐个打开签到页</span>
-          <span class="mi-d">把所有待签到站点的签到页按顺序打开，你自己点每个站的签到按钮。浏览器不允许网页直接调用其他站点的签到接口，所以只能这样半自动。</span>
+          <span class="mi-d">把待签到站点的签到页按顺序打开，你自己点每个站的签到按钮。自动签到失败的站点用它兜底。</span>
         </span>
       </button>
       <button class="mode-item" id="modeShortcut">
-        <span class="mi-ico">2</span>
+        <span class="mi-ico">3</span>
         <span class="mi-body">
           <span class="mi-t">快捷指令自动签到</span>
-          <span class="mi-d">用 iOS 快捷指令逐站调用签到接口，需要每个站点的访问令牌。面板无法直接调用，只能唤起快捷指令完成。</span>
+          <span class="mi-d">把清单复制到剪贴板并唤起 iOS 快捷指令，由快捷指令逐站调用接口。需自行配置快捷指令。</span>
         </span>
       </button>
     </div>
+    <div class="ck-run" id="ckRun" style="display:none">
+      <div class="ck-sum" id="ckSum">准备签到…</div>
+      <div class="ck-list" id="ckList"></div>
+    </div>
     <div class="modal-actions">
-      <button class="btn-ghost" id="checkinClose">取消</button>
+      <button class="btn-ghost" id="checkinClose">关闭</button>
     </div>
   </div>
 </div>
@@ -1625,7 +1661,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28s';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28t';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2950,7 +2986,12 @@ function serverMsgOf(t){
 }
 
 function fetchOnce(c){
-  const opt = { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } };
+  const opt = { method: c.method || 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } };
+  // 签到要用 POST，顺手把 body 也支持上（不传就是原来的纯 GET）
+  if (c.body != null){
+    opt.headers['Content-Type'] = 'application/json';
+    opt.body = typeof c.body === 'string' ? c.body : JSON.stringify(c.body);
+  }
   let ctrl = null;
   let timer = null;
   if (typeof AbortController !== 'undefined') {
@@ -4277,6 +4318,184 @@ document.getElementById('btnSave').onclick = function(){
   render();
 };
 
+/* ---------------- 自动签到：直接打站点的签到接口 ---------------- */
+/* new-api / one-api 系的签到接口都是 POST {API根}/api/user/checkin，
+   返回 success:true 表示刚签到成功，success:false + 「今日已签到」表示今天已经签过。
+   少数站没开签到（Check-in feature is not enabled），少数站要求令牌带 wallet:write 权限（rua 这种新版）。
+   请求方式和余额一样只认「访问令牌」，没填令牌的站点直接跳过。 */
+const CK_LABEL = {
+  ok:      '签到成功',
+  already: '今日已签到',
+  off:     '该站没开签到',
+  scope:   '需 wallet:write 权限',
+  priv:    '令牌没有签到权限',
+  authTok: '访问令牌无效',
+  uid:     '缺用户 ID',
+  noep:    '该站没有签到接口',
+  notoken: '没填访问令牌，跳过',
+  net:     '连不上站点',
+  fail:    '签到失败'
+};
+function ckClassify(j, status){
+  const msg = String((j && (j.message || (j.error && j.error.message))) || '').trim();
+  const code = String((j && j.code) || '');
+  if (j && j.success === true){
+    const aw = Number(j.data && (j.data.quota_awarded != null ? j.data.quota_awarded : j.data.quota));
+    return { state: 'ok', raw: msg, msg: '签到成功', award: (isFinite(aw) && aw > 0) ? aw : 0 };
+  }
+  if (/已经?签到|已签|already|checked[\s-]?in/i.test(msg)) return { state: 'already', raw: msg, msg: '今日已签到' };
+  if (/not enabled|未开启|未启用|未开放|not open/i.test(msg + code)) return { state: 'off', raw: msg, msg: CK_LABEL.off };
+  if (/ACCESS_TOKEN_SCOPE_DENIED|scope/i.test(code) || (/permission/i.test(msg) && /wallet|write/i.test(msg + code))) return { state: 'scope', raw: msg, msg: CK_LABEL.scope };
+  if (/insufficient privileges|权限不足/i.test(msg)) return { state: 'priv', raw: msg, msg: CK_LABEL.priv };
+  if (/invalid access token|令牌无效|legacy access token|retired|未登录|not logged/i.test(msg)) return { state: 'authTok', raw: msg, msg: CK_LABEL.authTok };
+  if (/New-Api-User[^\n]*not provided/i.test(msg)) return { state: 'uid', raw: msg, msg: '缺用户 ID（填上再试）' };
+  if (status === 404) return { state: 'noep', raw: msg, msg: CK_LABEL.noep };
+  if (!status) return { state: 'net', raw: msg, msg: CK_LABEL.net };
+  return { state: 'fail', raw: msg, msg: msg ? String(msg).slice(0, 42) : ('HTTP ' + status) };
+}
+/* 打一次签到接口：useProxy 时经余额代理转发（站点不给跨域时兜底） */
+function ckOnce(root, s, useProxy, timeout){
+  const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
+  const target = String(root).replace(/\/+$/, '') + '/api/user/checkin';
+  const url = useProxy && proxy ? proxy + '?u=' + encodeURIComponent(target) : target;
+  return fetchOnce({
+    url: url, method: 'POST', body: {},
+    key: String(s.accessToken || '').trim(),
+    uid: String(s.uid || '').trim(),
+    timeout: timeout
+  }).then(function(j){ return ckClassify(j, 200); }, function(e){
+    let j = null;
+    try { j = JSON.parse(String((e && e.body) || '')); } catch (_) {}
+    const c = ckClassify(j || {}, (e && e.status) || 0);
+    return c;
+  });
+}
+/* GET 同一路径能问「这站开没开签到、今天签没签」——POST 被权限拦时用它把话说准 */
+function ckStatus(root, s, timeout){
+  const proxy = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
+  const target = String(root).replace(/\/+$/, '') + '/api/user/checkin';
+  const url = proxy ? proxy + '?u=' + encodeURIComponent(target) : target;
+  return fetchOnce({
+    url: url, method: 'GET',
+    key: String(s.accessToken || '').trim(), uid: String(s.uid || '').trim(), timeout: timeout
+  }).then(function(j){ return j || {}; }, function(){ return null; });
+}
+function checkinSite(s){
+  const token = String(s.accessToken || '').trim();
+  if (!token) return Promise.resolve({ state: 'notoken', msg: CK_LABEL.notoken });
+  const roots = siteRoots(s);
+  const hasProxy = !!String(globalProxy || s.proxyUrl || '').trim();
+  let i = 0, last = null;
+  function step(){
+    if (i >= roots.length) return Promise.resolve(last || { state: 'noep', msg: CK_LABEL.noep });
+    const root = roots[i++];
+    return ckOnce(root, s, false, 8000).then(function(c){
+      if (c.state === 'noep') { last = c; return step(); }          // 这个域名没这接口，换下一个
+      if (c.state === 'net' && hasProxy){                           // 跨域被拦：走代理再来一次
+        return ckOnce(root, s, true, 15000).then(function(c2){
+          if (c2.state === 'noep') { last = c2; return step(); }
+          return c2.state === 'net' ? step() : c2;
+        });
+      }
+      if (c.state === 'scope'){
+        // 权限被拦时问一句站点开没开签到：没开的站直接说「没开」，别让人去重建令牌
+        return ckStatus(root, s, hasProxy ? 15000 : 8000).then(function(j){
+          const en = j && j.data && j.data.enabled;
+          if (en === false) return { state: 'off', raw: '', msg: CK_LABEL.off };
+          const m0 = String((j && j.message) || '');
+          if (/not enabled|未开启|未启用|未开放/i.test(m0)) return { state: 'off', raw: m0, msg: CK_LABEL.off };
+          const today0 = j && j.data && j.data.stats && j.data.stats.checked_in_today;
+          if (today0 === true) return { state: 'already', raw: '', msg: CK_LABEL.already };
+          return c;
+        });
+      }
+      return c;
+    });
+  }
+  return step();
+}
+/* 一键跑完：先跑没签到的，已签到的直接标一下，不白跑一次请求 */
+let ckRunning = false;
+function ckPaint(id, state, text, running){
+  const row = document.querySelector('.ck-row[data-ck="' + id + '"]');
+  if (!row) return;
+  const box = row.querySelector('.ck-s');
+  box.className = 'ck-s ' + (state === 'ok' ? 'ok' : state === 'already' || state === 'notoken' ? 'alr' : state === 'running' ? 'running' : 'bad');
+  box.textContent = text;
+  row.classList.toggle('running', !!running);
+}
+function runCheckinAll(){
+  if (ckRunning) return;
+  const list = sites.filter(function(s){ return s.kind === 'checkin'; });
+  if (!list.length){ toast('没有设成「要签到」的站点'); return; }
+  ckRunning = true;
+  const modes = document.getElementById('ckModes');
+  const run = document.getElementById('ckRun');
+  const sumEl = document.getElementById('ckSum');
+  const listEl = document.getElementById('ckList');
+  modes.style.display = 'none';
+  run.style.display = '';
+  listEl.innerHTML = '';
+  list.forEach(function(s){
+    const row = document.createElement('div');
+    row.className = 'ck-row';
+    row.setAttribute('data-ck', s.id);
+    const n = document.createElement('span'); n.className = 'ck-n'; n.textContent = s.name;
+    const t = document.createElement('span'); t.className = 'ck-s alr';
+    t.textContent = isChecked(s) ? '今日已签到' : (s.accessToken ? '排队中' : CK_LABEL.notoken);
+    row.appendChild(n); row.appendChild(t);
+    listEl.appendChild(row);
+  });
+  const todo = list.filter(function(s){ return !isChecked(s) && String(s.accessToken || '').trim(); });
+  const skip = list.length - todo.length;
+  let idx = 0, ok = 0, alr = 0, bad = 0, badList = [];
+  sumEl.textContent = '正在签到 0/' + todo.length + '…';
+  function next(){
+    if (idx >= todo.length) return finish();
+    const s = todo[idx++];
+    ckPaint(s.id, 'running', '签到中…', true);
+    sumEl.textContent = '正在签到 ' + idx + '/' + todo.length + '…';
+    checkinSite(s).then(function(r){
+      if (r.state === 'ok' || r.state === 'already'){
+        s.lastCheckin = today();
+        saveSites();
+        if (r.state === 'ok'){
+          ok++;
+          let txt = CK_LABEL.ok;
+          if (r.award){
+            const m = moneyOf(s, r.award / siteQuotaPerUnitOf(s));
+            if (m.known) txt += ' +' + m.sym + money(m.v);
+          }
+          ckPaint(s.id, 'ok', txt);
+          refreshBal(s.id);                    // 签到会加额度，顺手重读这站余额
+        } else { alr++; ckPaint(s.id, 'already', CK_LABEL.already); }
+      } else {
+        bad++; badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
+        ckPaint(s.id, 'bad', r.msg || CK_LABEL.fail);
+      }
+      next();
+    }, function(e){
+      bad++; badList.push(s.name + '：连不上');
+      ckPaint(s.id, 'bad', CK_LABEL.net);
+      next();
+    });
+  }
+  function finish(){
+    ckRunning = false;
+    const parts = [];
+    if (ok) parts.push('签到成功 ' + ok);
+    if (alr) parts.push('今日已签到 ' + alr);
+    if (bad) parts.push('失败 ' + bad);
+    if (skip) parts.push('跳过 ' + skip);
+    sumEl.textContent = (parts.length ? parts.join(' · ') : '没有可签到的站点') + (badList.length ? '｜失败的可用「逐个打开签到页」兜底' : '');
+    render();
+    if (bad && !ok && !alr) toast('签到失败 ' + bad + ' 个，原因见列表');
+    else if (ok) toast('签到成功 ' + ok + ' 个');
+    else if (!bad) toast('今天的签到都完成了');
+  }
+  next();
+}
+
 /* ---------------- 一键签到 ---------------- */
 function pendingCheckinSites(){
   return sites.filter(function(s){ return s.kind === 'checkin' && !isChecked(s); });
@@ -4287,9 +4506,13 @@ document.getElementById('btnCheckinAll').onclick = function(){
     toast(sites.some(function(s){ return s.kind === 'checkin'; }) ? '今天的签到都完成了' : '没有需要签到的站点');
     return;
   }
+  // 每次打开都回到「选方式」的样子，别停在上次的结果页
+  document.getElementById('ckModes').style.display = '';
+  document.getElementById('ckRun').style.display = 'none';
   maskCheckin.classList.add('show');
 };
 document.getElementById('checkinClose').onclick = function(){ maskCheckin.classList.remove('show'); };
+document.getElementById('modeAuto').onclick = function(){ runCheckinAll(); };
 
 /* 方式 1：逐个打开签到页（不依赖密钥，立即可用） */
 document.getElementById('modeOpenAll').onclick = function(){
