@@ -1613,7 +1613,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28h';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28i';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2943,7 +2943,7 @@ function parsePricing(j){
     let mpV = Number(m.model_price || 0) || 0;
     let unit = '';
     let dyn = false;
-    let exprIn = null, exprOut = null;
+    let exprIn = null, exprOut = null, exprCache = null;
     /* 新版 new-api 的「动态计费」：真正价格写在 billing_expr 里，
        tier("base", fixed(0.02)) 就是每次 0.02；带 * image_count 的是每张图。
        这种站 quota_type 还是 0、model_ratio 只是个倍数，照着算会离谱几十倍。 */
@@ -2958,8 +2958,10 @@ function parsePricing(j){
         }
       } else if (!fm){
         // 按 token 的表达式：p = 输入、c = 输出，系数是每 1M tokens 的价
-        const pi = ex.match(/(?:^|[^a-zA-Z0-9_])p\s*\*\s*([0-9]*\.?[0-9]+)/);
-        const pc = ex.match(/(?:^|[^a-zA-Z0-9_])c\s*\*\s*([0-9]*\.?[0-9]+)/);
+        const pi = ex.match(/(?:^|[^a-zA-Z0-9_])(?:p|prompt|pt|input)\s*\*\s*([0-9]*\.?[0-9]+)/);
+        const pc = ex.match(/(?:^|[^a-zA-Z0-9_])(?:c|completion|ct|output)\s*\*\s*([0-9]*\.?[0-9]+)/);
+        const pcr = ex.match(/(?:^|[^a-zA-Z0-9_])cr\s*\*\s*([0-9]*\.?[0-9]+)/);
+        if (pcr) exprCache = parseFloat(pcr[1]);
         if (pi || pc){
           exprIn = pi ? parseFloat(pi[1]) : null;
           exprOut = pc ? parseFloat(pc[1]) : null;
@@ -2978,7 +2980,9 @@ function parsePricing(j){
       unit: unit,
       dyn: dyn,
       ei: exprIn,
-      eo: exprOut
+      eo: exprOut,
+      ec: exprCache,
+      cc: Number(m.cache_ratio || 0) || 0
     });
   });
   // 同名重复项（有的站点会按端点类型重复列出）只留更便宜的一条
@@ -3137,8 +3141,13 @@ function modelPriceHTML(m){
   const outBase = (m.eo != null) ? m.eo : m.mr * (m.cr > 0 ? m.cr : 1) * perUsd;
   const inp = inBase * gr * modelRate;
   const out = outBase * gr * modelRate;
+  const cacheBase = (m.ec != null) ? m.ec : (m.cc > 0 ? m.mr * m.cc * perUsd : null);
+  const cache = (cacheBase != null) ? cacheBase * gr * modelRate : null;
   return '<div class="mprice">输入 ' + sy + money(inp) + '<span class="u">/ 1M</span>' +
-    '<span class="sub">输出 ' + sy + money(out) + '<span class="u">/ 1M</span></span></div>';
+    '<span class="sub">输出 ' + sy + money(out) + '<span class="u">/ 1M</span></span>' +
+    (cache != null && cache > 0
+      ? '<span class="sub">缓存 ' + sy + money(cache) + '<span class="u">/ 1M</span></span>'
+      : '') + '</div>';
 }
 
 /* 从模型名猜供应商：只做归类，认不出就归到「其他」 */
