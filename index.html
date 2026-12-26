@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27w';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27x';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2377,6 +2377,7 @@ function fetchBalance(s){
   function errKind(){
     for (var i = 0; i < httpErrs.length; i++){
       const e = httpErrs[i];
+      if (e.status === 456 || /\/_guard\//.test(String(e.body || ''))) return 'guard';
       if (e.status === 429) return 'rate';
       if (e.status !== 401 && e.status !== 403) continue;
       const m = String(e.serverMsg || '');
@@ -2437,7 +2438,11 @@ function fetchBalance(s){
         if (!placeholder) placeholder = r;
         return userSeq(k + 1);
       }, function(e){
-        if (e && e.status) { noteErr(e); return userSeq(k + 1); }
+        if (e && e.status){
+          noteErr(e);
+          if (e.status === 456 || /\/_guard\//.test(String(e.body || ''))) return placeholder;
+          return userSeq(k + 1);
+        }
         // 代理这条路超时，说明是「手机连不到代理」：换域名、换带不带用户 ID 都一样慢，直接收手报超时
         if (proxy && /abort/i.test(String((e && e.message) || ''))){
           noteErr(e); proxyDead = true;
@@ -2460,6 +2465,10 @@ function fetchBalance(s){
       const ph = String(proxy || '').replace(/^https?:\/\//, '');
       const th = (netErrs[0] && netErrs[0].host) || (roots[0] && String(roots[0]).replace(/^https?:\/\//, ''));
       msg = '代理 ' + ph + (th ? ' → ' + th : '') + '，等了 ' + Math.round((Date.now() - t0) / 1000) + ' 秒没回应';
+    }
+    if (kind === 'guard'){
+      const e0 = httpErrs[0] || {};
+      return { err: kind, proxy: !!proxy, msg: 'HTTP ' + (e0.status || 456) + ' · 站点风控页（_guard）', msgPrefix: ' ' };
     }
     if (kind === 'http'){
       const e0 = httpErrs[0] || {};
@@ -2532,6 +2541,7 @@ const BAL_ERR = {
   authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（该站点已停用旧的 sk- 令牌）。登录站点 → 个人设置 / 安全设置 → 新建一个「访问令牌」，填到站点的「访问令牌」框里，再点刷新。' },
   rate:    { short: '站点限流', hint: '读不到：站点返回 429，短时间内请求太多被限流了。等一分钟再点余额旁的刷新图标。' },
   uid:     { short: '要用户ID', hint: '读不到：站点要求带上用户 ID。登录站点 → 个人设置，记下你的用户 ID（通常是数字），填到站点编辑里的「用户 ID」框。' },
+  guard:   { short: '站方拦截', hint: '读不到：站点回了 456 风控页（_guard），说明它挡掉了中转——多数是国内站把境外 / Cloudflare 出口直接拦了。这个站的接口又没开跨域，浏览器直连也读不到，余额只能到站点里看。' },
   http:    { short: '站点报错', hint: '读不到：站点接口返回了错误状态，稍后再试。' },
   net:     { short: '网络断开', hint: '读不到：手机当前网络不通，连不上站点。' },
   fail:    { short: '读取失败', hint: '读不到：站点没有可用的余额接口，稍后重试。' }
