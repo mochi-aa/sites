@@ -1620,7 +1620,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28n';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28o';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2480,9 +2480,13 @@ function fetchBalance(s){
         }
         const qpu = siteQuotaPerUnitOf(s);
         const used = Number(d.used_quota || 0) / qpu;
-        const remain = Number(d.quota) / qpu;
+        // 有的站把「赠送额度」单独放 gift_quota，quota 反而是 0（哈基米就是），
+        // 站点里显示的余额是两笔合起来，这里也合起来
+        const gift = Number(d.gift_quota || 0);
+        const remainQuota = Number(d.quota) + (isFinite(gift) && gift > 0 ? gift : 0);
+        const remain = remainQuota / qpu;
         return {
-          bal: remain, used: used, total: remain + used, src: 'self', quotaRaw: Number(d.quota),
+          bal: remain, used: used, total: remain + used, src: 'self', quotaRaw: remainQuota,
           group: String(d.group || ''),
           host: host, uidSent: !!withUid
         };
@@ -2577,6 +2581,9 @@ function moneyOf(site, bal){
   if (type === 'USD') return { v: v0, sym: '$', known: true };
   // CNY（以及没给类型的站）：站点按人民币显示，额度 × 站点自己的汇率
   if (price == null) return { v: v0, sym: '¥', known: false };
+  // price 小于 0.5 的（比如哈基米填的 0.01）站点界面其实是 1:1 显示额度，
+  // 再乘这个价会小几十上百倍，按 1 算
+  if (price < 0.5) return { v: v0, sym: '¥', known: true };
   return { v: v0 * price, sym: '¥', known: true };
 }
 function siteSymOf(st){
