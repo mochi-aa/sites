@@ -1097,6 +1097,7 @@ border:1px solid rgba(255,255,255,.92);
   white-space:nowrap;font-variant-numeric:tabular-nums;
 }
 .mprice .u{font-size:10px;font-weight:500;color:var(--muted);margin-left:2px}
+.mprice.dyn{font-size:11px;font-weight:800;opacity:.75;line-height:1.25}
 .mprice .sub{display:block;font-size:10px;font-weight:400;color:var(--muted);margin-top:2px}
 .mprice.none{color:var(--muted);font-weight:500}
 .drow .usd{font-size:10px;font-weight:400;color:var(--muted);margin-left:5px;font-family:inherit}
@@ -1610,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27q';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27s';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2846,12 +2847,35 @@ function parsePricing(j){
     if (!m || typeof m !== 'object') return;
     const name = String(m.model_name || m.model || m.id || m.name || '').trim();
     if (!name) return;
+    let qt = Number(m.quota_type) === 1 ? 1 : 0;   // 1 = 按次，0 = 按量
+    let mrV = Number(m.model_ratio || m.ratio || 0) || 0;
+    let mpV = Number(m.model_price || 0) || 0;
+    let unit = '';
+    let dyn = false;
+    /* 新版 new-api 的「动态计费」：真正价格写在 billing_expr 里，
+       tier("base", fixed(0.02)) 就是每次 0.02；带 * image_count 的是每张图。
+       这种站 quota_type 还是 0、model_ratio 只是个倍数，照着算会离谱几十倍。 */
+    if (String(m.billing_mode || '') === 'tiered_expr'){
+      const ex = String(m.billing_expr || '');
+      const fm = ex.match(/fixed\(\s*([0-9]*\.?[0-9]+)\s*\)/);
+      if (fm && !/token/i.test(ex)){
+        const fv = parseFloat(fm[1]);
+        if (isFinite(fv) && fv > 0){
+          qt = 1; mpV = fv;
+          unit = /\*\s*image_count/i.test(ex) ? '张' : '次';
+        }
+      } else if (!fm){
+        dyn = true;      // 按 token 的动态表达式：算不出准确单价，就别编一个数出来
+      }
+    }
     items.push({
       name: name,
-      qt: Number(m.quota_type) === 1 ? 1 : 0,   // 1 = 按次，0 = 按量
-      mr: Number(m.model_ratio || m.ratio || 0) || 0,
+      qt: qt,
+      mr: mrV,
       cr: Number(m.completion_ratio || 0) || 0,
-      mp: Number(m.model_price || 0) || 0
+      mp: mpV,
+      unit: unit,
+      dyn: dyn
     });
   });
   // 同名重复项（有的站点会按端点类型重复列出）只留更便宜的一条
@@ -2966,12 +2990,13 @@ function fetchModelData(s, onStep){
 
 function modelPriceHTML(m){
   if (!modelPriced) return '';   // 只拿到模型名时不占价格列
+  if (m && m.dyn) return '<div class="mprice dyn">动态计费<span class="sub">按站点表达式算，看站点模型广场</span></div>';
   const gr = modelGroupRatio || 1;
   const qpu = siteQuotaPerUnit || 500000;
   const sy = modelSym || '¥';
   if (m.qt === 1){
     const yuan = m.mp * gr * modelRate;
-    return '<div class="mprice">' + sy + money(yuan) + '<span class="u">/ 次</span></div>';
+    return '<div class="mprice">' + sy + money(yuan) + '<span class="u">/ ' + (m.unit || '次') + '</span></div>';
   }
   const perUsd = 1000000 / qpu;                     // 每百万 tokens 折多少美元
   const inp = m.mr * perUsd * gr * modelRate;
