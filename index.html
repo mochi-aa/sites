@@ -1625,7 +1625,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28q';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28r';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2421,6 +2421,7 @@ function fetchBalance(s){
       if (!mw) continue;
       if (/不一致|不匹配|mismatch|not match|not the same/i.test(mw)) return 'uidMis';
       if (/New-Api-User[^\n]*not provided|没有提供[^\n]*New-Api-User/i.test(mw)) return uid ? 'uidDrop' : 'uid';
+      if (/legacy access token|ACCESS_TOKEN_LEGACY_RETIRED|已停用|retired/i.test(mw)) return 'authTok';
       if (/invalid access token|token[^\n]*invalid|令牌无效|无权进行|forbidden/i.test(mw)) return 'authTok';
     }
     for (var i = 0; i < httpErrs.length; i++){
@@ -2628,13 +2629,13 @@ const BAL_ERR = {
   proxy:   { short: '代理不通', hint: '读不到：余额代理连不上（地址错、Worker 被墙或已停用）。到「设置 → 余额代理」点「测一下」看它通不通。' },
   timeout: { short: '请求超时',     hint: '读不到：余额代理一直没回话（代理地址被网络挡住，或代理已停用）。到「设置 → 余额代理」点「测一下」，通就能读，不通就换个代理地址。' },
   auth:    { short: '密钥无效', hint: '读不到：站点返回 401/403，说明这个密钥或访问令牌无效、已过期。' },
-  authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（该站点已停用旧的 sk- 令牌）。登录站点 → 个人设置 / 安全设置 → 新建一个「访问令牌」，填到站点的「访问令牌」框里，再点刷新。' },
+  authTok: { short: '要新令牌', hint: '读不到：站点不认现在这个令牌（新版站点把旧的系统令牌停用了）。登录站点 → 个人设置 / 安全设置 → 「访问令牌」新建一个带权限的令牌，填到站点的「访问令牌」框里，再点刷新。' },
   rate:    { short: '站点限流', hint: '读不到：站点返回 429，短时间内请求太多被限流了。等一分钟再点余额旁的刷新图标。' },
   uidDrop: { short: 'ID 被丢', hint: '读不到：已经填了用户 ID，站点却说没收到。多半是余额代理把这个请求头弄丢了 —— 先把「设置 → 余额代理」清空，用直连点一次刷新；直连不行就换一个能转发自定义请求头的代理。' },
   uidMis:  { short: 'ID 不符', hint: '读不到：站点说这个「用户 ID」和访问令牌不是同一个账号。登录站点 → 个人设置，核对那串数字 ID（不是昵称、不是邮箱），改对再保存。' },
   uid:     { short: '要用户ID', hint: '读不到：站点要求带上用户 ID。登录站点 → 个人设置，记下你的用户 ID（通常是数字），填到站点编辑里的「用户 ID」框。' },
   guard:   { short: '站方拦截', hint: '读不到：站点回了 456 风控页（_guard），说明它挡掉了中转——多数是国内站把境外 / Cloudflare 出口直接拦了。这个站的接口又没开跨域，浏览器直连也读不到，余额只能到站点里看。' },
-  http:    { short: '站点报错', hint: '读不到：站点接口返回了错误状态，稍后再试。' },
+  http:    { short: '站点报错', hint: '读不到：站点接口返回了错误（有的站用 200 包着错误信息，看后面的站点原话）。如果原话是令牌相关，按「要新令牌」处理；否则稍后再试。' },
   net:     { short: '网络断开', hint: '读不到：手机当前网络不通，连不上站点。' },
   fail:    { short: '读取失败', hint: '读不到：站点没有可用的余额接口，稍后重试。' }
 };
