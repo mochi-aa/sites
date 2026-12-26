@@ -1610,7 +1610,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27j';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27k';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2263,6 +2263,11 @@ function refreshBal(id){
 function pumpCardBal(){
   while (cardBalRunning < 4 && cardBalQueue.length){
     const s = cardBalQueue.shift();
+    // 代理刚被判定不通：这批就先不读了，卡片保留上次的数字，省得每个站白等十几秒
+    if (String(globalProxy || '').trim() && Date.now() < proxyBadUntil){
+      s.__balQ = false;
+      continue;
+    }
     cardBalRunning++;
     fetchBalance(s).then(function(res){
       res.at = Date.now();
@@ -2404,6 +2409,7 @@ function fetchBalance(s){
         // 代理这条路超时，说明是「手机连不到代理」：换域名、换带不带用户 ID 都一样慢，直接收手报超时
         if (proxy && /abort/i.test(String((e && e.message) || ''))){
           noteErr(e); proxyDead = true;
+          proxyBadUntil = Date.now() + 120000;   // 两分钟内不再让别的站点重复干等
           return placeholder;
         }
         if (withUid) return go(false);
