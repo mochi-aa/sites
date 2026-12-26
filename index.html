@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28e';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28f';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2533,8 +2533,12 @@ function moneyOf(site, bal){
   const ov = site ? Number(site.rateOverride) : NaN;
   const price = (isFinite(ov) && ov > 0) ? ov : ((isFinite(st.price) && st.price > 0) ? st.price : null);
   const type = st.dispType || (st.dispInCurrency === false ? 'USD' : 'CNY');
-  // 符号站（自定义符号 / 美元符号）：符号只代表站点的计价单位，1:1 照抄站点数字，不套汇率
-  if (type === 'CUSTOM') return { v: v0, sym: normSym(st.curSym), known: true };
+  if (type === 'CUSTOM'){
+    // 自定义货币：按站点自己的换算倍率（萨摩耶/酒栈是 1，🍟 站是 100）
+    const cr = (isFinite(st.curRate) && st.curRate > 0) ? st.curRate : 1;
+    return { v: v0 * cr, sym: normSym(st.curSym), known: true };
+  }
+  // USD：站点本身就按美元展示，1:1 照抄，不乘汇率
   if (type === 'USD') return { v: v0, sym: '$', known: true };
   // CNY（以及没给类型的站）：站点按人民币显示，额度 × 站点自己的汇率
   if (price == null) return { v: v0, sym: '¥', known: false };
@@ -2548,9 +2552,14 @@ function siteSymOf(st){
 /* 一个站「1 美元 = 多少钱」：自定义货币站看 custom 汇率，其余看 price */
 function usdRateOf(st){
   if (!st) return null;
-  // 符号站（USD / CUSTOM）：符号只代表计价单位，1:1 照抄站点模型广场，不乘汇率
   const dt = String(st.dispType || '');
-  if (dt === 'USD' || dt === 'CUSTOM') return 1;
+  // 站点自己按美元展示：1:1，别拿 price 去乘
+  if (dt === 'USD') return 1;
+  // 自定义货币：用站点自己的换算倍率（1 = 裸符号，100 = 1 美元兑 100 个符号）
+  if (dt === 'CUSTOM'){
+    const cr = Number(st.curRate);
+    return (isFinite(cr) && cr > 0) ? cr : 1;
+  }
   const p = Number(st.price);
   return (isFinite(p) && p > 0) ? p : null;
 }
