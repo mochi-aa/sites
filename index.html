@@ -1610,7 +1610,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27m';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-27n';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2222,8 +2222,8 @@ let cardBalRunning = 0;
 function balTextOf(s, res){
   if (!res || res.err || !isFinite(res.bal)) return '';
   if (res.bal >= BAL_UNLIMITED_USD) return '∞';
-  const v = res.bal * rateForSite(s);
-  return '¥' + f2(v);
+  const m = moneyOf(s, res.bal);
+  return m.sym + f2(m.v);
 }
 function paintCardBal(id, res){
   const el = grid.querySelector('.card-bal[data-bal="' + id + '"]');
@@ -2233,7 +2233,7 @@ function paintCardBal(id, res){
   const s = sites.find(function(x){ return x.id === id; });
   const txt = s ? balTextOf(s, res) : '';
   el.textContent = txt;
-  const v = txt && txt !== '∞' ? parseFloat(txt.replace('¥', '')) : null;
+  const v = txt && txt !== '∞' ? parseFloat(String(txt).replace(/[^0-9.\-]/g, '')) : null;
   el.classList.toggle('low', v != null && balThreshold > 0 && v < balThreshold);
   const row = el.closest('.card-balrow');
   if (row) row.classList.toggle('show', !!txt);
@@ -2453,6 +2453,25 @@ function f2(n){
 // 直接乘汇率会算出几亿，所以超过这个数就按无限额度处理
 const BAL_UNLIMITED_USD = 1000000;
 
+/* 余额怎么显示，完全照站点控制台的算法：
+   display_in_currency 为真 → 额度/500000 × 站点自己的货币汇率（多数是 1），用站点货币符号；
+   为假（老规矩按美元） → × 美元汇率，显示 ¥。 */
+function normSym(sym){
+  const t = String(sym || '').trim();
+  if (!t || t === '￥' || t === '¥' || t === 'CNY' || t === 'RMB') return '¥';
+  return t;
+}
+function moneyOf(site, bal){
+  const v0 = Number(bal);
+  if (!isFinite(v0)) return { v: 0, sym: '¥' };
+  const st = (site && readStatusCache()[site.id]) || {};
+  if (st.dispInCurrency === false){
+    const r = rateForSite(site);
+    return { v: v0 * (isFinite(r) && r > 0 ? r : RATE_DEFAULT), sym: '¥' };
+  }
+  const cr = (isFinite(st.curRate) && st.curRate > 0) ? st.curRate : 1;
+  return { v: v0 * cr, sym: normSym(st.curSym) };
+}
 function rateForSite(site){
   if (!site) return RATE_DEFAULT;
   const ov = Number(site.rateOverride);
@@ -2526,9 +2545,10 @@ function paintBalValue(res){
   const site = sites.find(function(x){ return x.id === detailId; });
   const st = site ? readStatusCache()[site.id] : null;
   const qpu = (st && st.quotaPerUnit > 0) ? st.quotaPerUnit : (siteQuotaPerUnit || 500000);
-  const cny = res.bal * rateForSite(site);
+  const m = moneyOf(site, res.bal);
+  const cny = m.v;
   b.className = 'bal-tag on' + (balThreshold > 0 && cny < balThreshold ? ' low' : '');
-  b.innerHTML = '<span class="bal-k">余额</span>¥' + f2(cny) + BAL_REF_HTML;
+  b.innerHTML = '<span class="bal-k">余额</span>' + m.sym + f2(cny) + BAL_REF_HTML;
   b.title = '余额 ' + Math.round(res.bal * qpu).toLocaleString('en-US') + ' 代币' +
     (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * qpu).toLocaleString('en-US') + ' 代币');
 }
@@ -2624,9 +2644,15 @@ function parseStatus(j){
   if (!isFinite(price) || price <= 0) price = Number(d.price);
   if (!isFinite(price) || price <= 0) price = 0;
   const qpu = Number(d.quota_per_unit);
+  // 站点自己的货币口径：display_in_currency 为真时，控制台是按「货币」显示额度的，
+  // 换算只用 custom_currency_exchange_rate（多数站就是 1），不再乘美元汇率。
+  const curRate = Number(d.custom_currency_exchange_rate);
   return {
     price: price,
-    quotaPerUnit: (isFinite(qpu) && qpu > 0) ? qpu : 500000
+    quotaPerUnit: (isFinite(qpu) && qpu > 0) ? qpu : 500000,
+    dispInCurrency: d.display_in_currency !== false,
+    curSym: String(d.custom_currency_symbol || ''),
+    curRate: (isFinite(curRate) && curRate > 0) ? curRate : 1
   };
 }
 function loadSiteStatus(s, done){
@@ -2640,8 +2666,9 @@ function loadSiteStatus(s, done){
     const url = roots[i++] + '/api/status';
     fetchOnce({ url: url }).then(function(j){
       const st = parseStatus(j);
-      if (!st.price){ return next(); }
-      const payload = { price: st.price, quotaPerUnit: st.quotaPerUnit, at: Date.now() };
+      if (!st.price && !st.curSym){ return next(); }
+      const payload = { price: st.price, quotaPerUnit: st.quotaPerUnit,
+        dispInCurrency: st.dispInCurrency, curSym: st.curSym, curRate: st.curRate, at: Date.now() };
       writeStatusCache(s.id, payload);
       if (done) done(payload);
     }).catch(function(){ next(); });
