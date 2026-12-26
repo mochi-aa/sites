@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-27x';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28b';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2220,11 +2220,28 @@ function saveThreshold(v){
 const cardBalQueue = [];
 let cardBalRunning = 0;
 
+function balUSDOf(s, res){
+  if (!res || res.err) return NaN;
+  const q = Number(res.quotaRaw);
+  if (s && isFinite(q) && q >= 0) return q / siteQuotaPerUnitOf(s);
+  return isFinite(res.bal) ? res.bal : NaN;
+}
 function balTextOf(s, res){
-  if (!res || res.err || !isFinite(res.bal)) return '';
-  if (res.bal >= BAL_UNLIMITED_USD) return '∞';
-  const m = moneyOf(s, res.bal);
-  return (m.known ? '' : '≈') + m.sym + f2(m.v);
+  const bal = balUSDOf(s, res);
+  if (!isFinite(bal)) return '';
+  if (bal >= BAL_UNLIMITED_USD) return '∞';
+  const m = moneyOf(s, bal);
+  return (m.known ? '' : '≈') + m.sym + money(m.v);
+}
+/* 站点 /api/status 晚到（quota_per_unit、汇率刚读回来）时，把已读到的余额重算一遍 */
+function repaintBalances(){
+  try {
+    Object.keys(balCache).forEach(function(id){
+      const r = balCache[id];
+      if (r && !r.err && isFinite(r.bal)) paintCardBal(id, r);
+    });
+    if (detailId && balCache[detailId] && isFinite(balCache[detailId].bal)) paintBalValue(balCache[detailId]);
+  } catch (e) {}
 }
 function paintCardBal(id, res){
   const el = grid.querySelector('.card-bal[data-bal="' + id + '"]');
@@ -2308,6 +2325,12 @@ function primeCardBalances(){
   pumpCardBal();
 }
 
+/* 站点自己的「1 美元 = 多少代币」，读不到才退回 500000（new-api 默认） */
+function siteQuotaPerUnitOf(s){
+  const st = s && s.id ? readStatusCache()[s.id] : null;
+  const v = st && Number(st.quotaPerUnit);
+  return (isFinite(v) && v > 0) ? v : BAL_QUOTA_PER_USD;
+}
 function siteRoots(s){
   const out = [];
   const push = function(u){ if (u && out.indexOf(u) < 0) out.push(u); };
@@ -2420,10 +2443,12 @@ function fetchBalance(s){
     return attempt(0).then(function(j){
         const d = (j && j.data) || {};
         if (d.quota == null) throw new Error('no quota');
-        const used = Number(d.used_quota || 0) / BAL_QUOTA_PER_USD;
-        const remain = Number(d.quota) / BAL_QUOTA_PER_USD;
+        const qpu = siteQuotaPerUnitOf(s);
+        const used = Number(d.used_quota || 0) / qpu;
+        const remain = Number(d.quota) / qpu;
         return {
           bal: remain, used: used, total: remain + used, src: 'self', quotaRaw: Number(d.quota),
+          group: String(d.group || ''),
           host: host, uidSent: !!withUid
         };
       }, function(e){ if (e) { e.host = host; e.url = root + '/api/user/self'; } throw e; });
@@ -2521,12 +2546,22 @@ function siteSymOf(st){
   if (st && String(st.dispType || '') === 'CUSTOM') return normSym(st.curSym);
   return '¥';
 }
+/* 一个站「1 美元 = 多少钱」：自定义货币站看 custom 汇率，其余看 price */
+function usdRateOf(st){
+  if (!st) return null;
+  if (String(st.dispType || '') === 'CUSTOM'){
+    const cr = Number(st.curRate);
+    return (isFinite(cr) && cr > 0) ? cr : 1;
+  }
+  const p = Number(st.price);
+  return (isFinite(p) && p > 0) ? p : null;
+}
 function rateForSite(site){
   if (!site) return RATE_DEFAULT;
   const ov = Number(site.rateOverride);
   if (isFinite(ov) && ov > 0) return ov;
   const c = readStatusCache()[site.id];
-  if (c && c.price > 0) return c.price;
+  if (usdRateOf(c) != null) return usdRateOf(c);
   return RATE_DEFAULT;
 }
 
@@ -2583,7 +2618,9 @@ function paintBalValue(res){
   const b = document.getElementById('dBal');
   if (!b) return;
   b.className = 'bal-tag on';
-  if (!isFinite(res.bal) || res.bal >= BAL_UNLIMITED_USD){
+  const site0 = sites.find(function(x){ return x.id === detailId; });
+  const bal = balUSDOf(site0, res);
+  if (!isFinite(bal) || bal >= BAL_UNLIMITED_USD){
     b.innerHTML = '余额 ∞' + BAL_REF_HTML;
     b.title = '站点返回的余额是占位值（无限额度密钥，或这个域名没给真实钱包余额）' +
       (isFinite(res.quotaRaw) ? ' · quota ' + Math.round(res.quotaRaw).toLocaleString('en-US') : '') +
@@ -2591,16 +2628,14 @@ function paintBalValue(res){
       (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * ((readStatusCache()[detailId] || {}).quotaPerUnit || siteQuotaPerUnit || 500000)).toLocaleString('en-US') + ' 代币');
     return;
   }
-  if (res.bal < 0) res.bal = 0;
-  const site = sites.find(function(x){ return x.id === detailId; });
-  const st = site ? readStatusCache()[site.id] : null;
-  const qpu = (st && st.quotaPerUnit > 0) ? st.quotaPerUnit : (siteQuotaPerUnit || 500000);
-  const m = moneyOf(site, res.bal);
+  const site = site0;
+  const qpu = site ? siteQuotaPerUnitOf(site) : (siteQuotaPerUnit || 500000);
+  const m = moneyOf(site, Math.max(bal, 0));
   const cny = m.v;
   b.className = 'bal-tag on' + (balThreshold > 0 && cny < balThreshold ? ' low' : '');
-  b.innerHTML = '<span class="bal-k">余额</span>' + (m.known ? '' : '≈') + m.sym + f2(cny) + BAL_REF_HTML;
+  b.innerHTML = '<span class="bal-k">余额</span>' + (m.known ? '' : '≈') + m.sym + money(cny) + BAL_REF_HTML;
   b.title = (m.known ? '' : '站点汇率没读到，先按 1 计（点刷新可重试）· ') +
-    '余额 ' + Math.round(res.bal * qpu).toLocaleString('en-US') + ' 代币' +
+    '余额 ' + Math.round(Math.max(bal, 0) * qpu).toLocaleString('en-US') + ' 代币' +
     (res.used == null ? '' : ' · 已用 ' + Math.round(res.used * qpu).toLocaleString('en-US') + ' 代币');
 }
 
@@ -2727,6 +2762,7 @@ function loadSiteStatus(s, done){
       dispInCurrency: st.dispInCurrency, curSym: st.curSym, curRate: st.curRate,
       dispType: st.dispType, at: Date.now() };
     writeStatusCache(s.id, payload);
+    repaintBalances();
     if (done) done(payload);
     return true;
   }
@@ -3047,7 +3083,7 @@ function modelPriceHTML(m){
     const yuan = m.mp * gr * modelRate;
     return '<div class="mprice">' + sy + money(yuan) + '<span class="u">/ ' + (m.unit || '次') + '</span></div>';
   }
-  const perUsd = 1000000 / qpu;                     // 每百万 tokens 折多少美元
+  const perUsd = 2;                                 // 站点口径：1M tokens 的美元价 = ratio × 2
   const inp = m.mr * perUsd * gr * modelRate;
   const out = m.mr * (m.cr > 0 ? m.cr : 1) * perUsd * gr * modelRate;
   return '<div class="mprice">' + sy + money(inp) + '<span class="u">/ 1M</span>' +
@@ -3098,7 +3134,12 @@ function renderGroupBox(){
     return modelGroups[a] - modelGroups[b] || (a < b ? -1 : 1);
   });
   if (modelGroupSel && names.indexOf(modelGroupSel) < 0) modelGroupSel = '';
-  if (!modelGroupSel && names.length) modelGroupSel = names.indexOf('default') >= 0 ? 'default' : names[0];
+  if (!modelGroupSel && names.length){
+    // 优先用「你自己所在的分组」的倍率——那才是你实际被扣的价
+    const ug = (balCache[modelSiteId] && balCache[modelSiteId].group) || '';
+    modelGroupSel = names.indexOf(ug) >= 0 ? ug
+      : (names.indexOf('default') >= 0 ? 'default' : names[0]);
+  }
   if (modelGroupSel) modelGroupRatio = groupRatioOf(modelGroupSel);
   const show = modelPriced && names.length > 1;
   box.style.display = show ? '' : 'none';
@@ -3267,7 +3308,7 @@ function openModels(id){
   const override = Number(s.rateOverride);
   rateAuto = !(isFinite(override) && override > 0);
   if (!rateAuto){ modelRate = override; rateKnown = true; }
-  else if (st && st.price > 0){ modelRate = st.price; rateKnown = true; }
+  else if (usdRateOf(st) != null){ modelRate = usdRateOf(st); rateKnown = true; }
   else { modelRate = RATE_DEFAULT; rateKnown = false; }
   modelSym = siteSymOf(st);
   if (st && st.quotaPerUnit > 0) siteQuotaPerUnit = st.quotaPerUnit;
@@ -3281,8 +3322,8 @@ function openModels(id){
   loadSiteStatus(s, function(payload){
     if (modelSiteId !== id) return;
     siteQuotaPerUnit = payload.quotaPerUnit || 500000;
-    if (rateAuto && payload.price > 0){
-      modelRate = payload.price;
+    if (rateAuto && usdRateOf(payload) != null){
+      modelRate = usdRateOf(payload);
       rateKnown = true;
     }
     modelSym = siteSymOf(payload);
@@ -3386,8 +3427,8 @@ document.getElementById('mRate').addEventListener('change', function(e){
   if (!raw){                                  // 清空 = 回到站点自带汇率
     s.rateOverride = '';
     const st = readStatusCache()[s.id];
-    modelRate = (st && st.price > 0) ? st.price : RATE_DEFAULT;
-    rateKnown = !!(st && st.price > 0);
+    modelRate = (usdRateOf(st) != null) ? usdRateOf(st) : RATE_DEFAULT;
+    rateKnown = (usdRateOf(st) != null);
     modelSym = siteSymOf(st);
     rateAuto = true;
     saveSites();
@@ -3423,7 +3464,7 @@ document.getElementById('mRate').addEventListener('change', function(e){
       if (!st) return;
       st.rateOverride = '';
       const c = readStatusCache()[st.id];
-      modelRate = (c && c.price > 0) ? c.price : RATE_DEFAULT;
+      modelRate = (usdRateOf(c) != null) ? usdRateOf(c) : RATE_DEFAULT;
       rateAuto = true;
       saveSites();
       syncRateBox();
