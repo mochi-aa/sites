@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28d';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28e';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2533,10 +2533,8 @@ function moneyOf(site, bal){
   const ov = site ? Number(site.rateOverride) : NaN;
   const price = (isFinite(ov) && ov > 0) ? ov : ((isFinite(st.price) && st.price > 0) ? st.price : null);
   const type = st.dispType || (st.dispInCurrency === false ? 'USD' : 'CNY');
-  if (type === 'CUSTOM'){
-    const cr = (isFinite(st.curRate) && st.curRate > 0) ? st.curRate : 1;
-    return { v: v0 * cr, sym: normSym(st.curSym), known: true };
-  }
+  // 符号站（自定义符号 / 美元符号）：符号只代表站点的计价单位，1:1 照抄站点数字，不套汇率
+  if (type === 'CUSTOM') return { v: v0, sym: normSym(st.curSym), known: true };
   if (type === 'USD') return { v: v0, sym: '$', known: true };
   // CNY（以及没给类型的站）：站点按人民币显示，额度 × 站点自己的汇率
   if (price == null) return { v: v0, sym: '¥', known: false };
@@ -2550,12 +2548,9 @@ function siteSymOf(st){
 /* 一个站「1 美元 = 多少钱」：自定义货币站看 custom 汇率，其余看 price */
 function usdRateOf(st){
   if (!st) return null;
-  // 站点自己按美元展示（quota_display_type=USD）：就是 1:1，别拿 price 去乘
-  if (String(st.dispType || '') === 'USD') return 1;
-  if (String(st.dispType || '') === 'CUSTOM'){
-    const cr = Number(st.curRate);
-    return (isFinite(cr) && cr > 0) ? cr : 1;
-  }
+  // 符号站（USD / CUSTOM）：符号只代表计价单位，1:1 照抄站点模型广场，不乘汇率
+  const dt = String(st.dispType || '');
+  if (dt === 'USD' || dt === 'CUSTOM') return 1;
   const p = Number(st.price);
   return (isFinite(p) && p > 0) ? p : null;
 }
@@ -2710,7 +2705,7 @@ let modelVendor = 'all';   // 供应商筛选（全部 / 具体厂商）
 let modelKw = '';
 let modelRate = RATE_DEFAULT;
 let modelSym = '¥';          // 报价用的货币符号（站点是自定义货币就跟着站点，如 🐾）
-let modelDispUsd = false;    // 站点本身按美元展示（USD），不换算
+let modelSymOnly = false;     // 符号站（USD / CUSTOM）：照抄站点数字，不换算汇率
 let rateKnown = false;      // 汇率到底是「站点给的」还是「默认值」
 let modelProgress = '';                 // 「第 2/7 个地址」这种进度
 let proxyBadUntil = 0;                  // 代理刚超时过就先别再用它，免得每个地址都等十几秒
@@ -3104,8 +3099,8 @@ function modelPriceHTML(m){
   const perUsd = 2;                                 // 站点口径：1M tokens 的美元价 = ratio × 2
   const inp = m.mr * perUsd * gr * modelRate;
   const out = m.mr * (m.cr > 0 ? m.cr : 1) * perUsd * gr * modelRate;
-  return '<div class="mprice">' + sy + money(inp) + '<span class="u">/ 1M</span>' +
-    '<span class="sub">输出 ' + sy + money(out) + '</span></div>';
+  return '<div class="mprice">输入 ' + sy + money(inp) + '<span class="u">/ 1M</span>' +
+    '<span class="sub">输出 ' + sy + money(out) + '<span class="u">/ 1M</span></span></div>';
 }
 
 /* 从模型名猜供应商：只做归类，认不出就归到「其他」 */
@@ -3329,7 +3324,7 @@ function openModels(id){
   else if (usdRateOf(st) != null){ modelRate = usdRateOf(st); rateKnown = true; }
   else { modelRate = RATE_DEFAULT; rateKnown = false; }
   modelSym = siteSymOf(st);
-  modelDispUsd = !!(st && String(st.dispType || '') === 'USD');
+  modelSymOnly = !!(st && (String(st.dispType || '') === 'USD' || String(st.dispType || '') === 'CUSTOM'));
   if (st && st.quotaPerUnit > 0) siteQuotaPerUnit = st.quotaPerUnit;
   syncRateBox();
 
@@ -3346,7 +3341,7 @@ function openModels(id){
       rateKnown = true;
     }
     modelSym = siteSymOf(payload);
-    modelDispUsd = String(payload.dispType || '') === 'USD';
+    modelSymOnly = (String(payload.dispType || '') === 'USD' || String(payload.dispType || '') === 'CUSTOM');
     syncRateBox();
     renderModels();
   });
@@ -3364,9 +3359,9 @@ function syncRateBox(){
   if (box){
     const eq = box.querySelector('.mrate-eq');
     const un = box.querySelector('.mrate-u');
-    if (eq) eq.textContent = modelDispUsd ? '站点按' : '1$ =';
-    if (un) un.textContent = modelDispUsd ? '美元计价' : '元';
-    if (input) input.style.display = modelDispUsd ? 'none' : '';
+    if (eq) eq.textContent = modelSymOnly ? '站点按' : '1$ =';
+    if (un) un.textContent = modelSymOnly ? (' ' + (modelSym || '¥') + ' 计价') : '元';
+    if (input) input.style.display = modelSymOnly ? 'none' : '';
   }
   const val = String(Math.round(modelRate * 100) / 100);
   if (input) {
@@ -3374,6 +3369,8 @@ function syncRateBox(){
     input.style.width = Math.max(3, val.length) + 'ch';   // 位数多了自动放宽，不裁字
   }
   if (tip) {
+    // 符号站不换算汇率，来源标签就不必了，只留「站点按 $ 计价」
+    tip.style.display = modelSymOnly ? 'none' : '';
     tip.textContent = !rateAuto ? '手动' : (rateKnown ? '站点' : '默认');
     tip.classList.toggle('manual', !rateAuto);
   }
@@ -3497,7 +3494,7 @@ document.getElementById('mRate').addEventListener('change', function(e){
       saveSites();
       syncRateBox();
       renderModels();
-      toast('已恢复跟随站点汇率：1$ = ' + modelRate + ' 元');
+      toast(modelSymOnly ? '已恢复跟随站点：按 ' + (modelSym || '¥') + ' 原样显示' : '已恢复跟随站点汇率：1$ = ' + modelRate + ' 元');
     }, 800);
   });
   box.addEventListener('pointermove', function(e){
