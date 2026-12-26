@@ -1389,6 +1389,11 @@ border:1px solid rgba(255,255,255,.92);
       <div class="tip">new-api 新版站点读余额要带上用户 ID，填了才会发给站点；不影响签到和报价。</div>
     </div>
     <div class="field">
+      <label>充值比例（选填，代币站才用）</label>
+      <input id="fCurRatio" placeholder="填 10 就是 1 : 10 个代币" inputmode="decimal" autocomplete="off">
+      <div class="tip">只用来在报价弹窗标题旁标一行「1 : N 代币」，不参与价格换算。站点的 /api/status 没写清楚时自己填。</div>
+    </div>
+    <div class="field">
       <label>备注（选填）</label>
       <textarea id="fNote" placeholder="随便记点什么"></textarea>
     </div>
@@ -1620,7 +1625,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28p';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28q';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -1705,6 +1710,7 @@ function normalizeSite(s){
     marketUrl: s.marketUrl || '',
     accessToken: s.accessToken || '',
     uid: String(s.uid || '').trim(),
+    curRatio: (isFinite(Number(s.curRatio)) && Number(s.curRatio) > 0) ? Number(s.curRatio) : '',
     proxyUrl: s.proxyUrl || '',
     rateOverride: (isFinite(Number(s.rateOverride)) && Number(s.rateOverride) > 0) ? Number(s.rateOverride) : '',
     checkinUrl: s.checkinUrl || '',
@@ -2760,7 +2766,8 @@ let modelRate = RATE_DEFAULT;
 let modelSym = '¥';          // 报价用的货币符号（站点是自定义货币就跟着站点，如 🐾）
 let modelSymOnly = false;     // 符号站（USD / CUSTOM）：照抄站点数字，不换算汇率
 let modelDispType = '';       // 站点自己的展示类型：CNY / USD / CUSTOM
-let modelCurRate = 1;         // CUSTOM 站的充值比例：1 美元 = 多少个站点代币
+let modelCurRate = 1;         // CUSTOM 站的充值比例（站点 /api/status 里的数）
+let modelManualRatio = 0;     // 站点里手填的充值比例，填了就用它
 let rateKnown = false;      // 汇率到底是「站点给的」还是「默认值」
 let modelProgress = '';                 // 「第 2/7 个地址」这种进度
 let proxyBadUntil = 0;                  // 代理刚超时过就先别再用它，免得每个地址都等十几秒
@@ -3425,6 +3432,7 @@ function openModels(id){
   modelSym = siteSymOf(st);
   modelDispType = String((st && st.dispType) || '');
   modelCurRate = (st && isFinite(Number(st.curRate)) && Number(st.curRate) > 0) ? Number(st.curRate) : 1;
+  modelManualRatio = (isFinite(Number(s.curRatio)) && Number(s.curRatio) > 0) ? Number(s.curRatio) : 0;
   modelSymOnly = !!(st && (modelDispType === 'USD' || modelDispType === 'CUSTOM'));
   if (st && st.quotaPerUnit > 0) siteQuotaPerUnit = st.quotaPerUnit;
   syncRateBox();
@@ -3458,11 +3466,15 @@ function openModels(id){
 function syncRatioTag(){
   const el = document.getElementById('mRatio');
   if (!el) return;
-  // 自定义代币的站一律把充值比例标出来（1:1 的也标，免得看不出它到底几比几）
-  const show = modelSymOnly && modelDispType === 'CUSTOM';
+  // 代币站把充值比例标在站点名旁边。这里的数字是「1 份充值 = 多少个站点代币」，
+  // 不是美元，所以不写 $
+  // 站点自己写着 1（其实是没写清）时就不标，别把 1:1 硬塞给她；手填了才一定标
+  const ratio = modelManualRatio > 0 ? modelManualRatio
+    : ((isFinite(modelCurRate) && modelCurRate > 1) ? modelCurRate : 0);
+  const show = modelSymOnly && modelDispType === 'CUSTOM' && ratio > 0;
   if (!show){ el.style.display = 'none'; el.textContent = ''; return; }
   el.style.display = 'inline-block';
-  el.textContent = '1$ = ' + (Math.round(modelCurRate * 100) / 100) + ' ' + (modelSym || '代币');
+  el.textContent = '1 : ' + (Math.round(ratio * 100) / 100) + ' ' + (modelSym || '代币');
 }
 
 function syncRateBox(){
@@ -4144,6 +4156,7 @@ function openModal(s){
   document.getElementById('fCheckin').value = s ? s.checkinUrl : '';
   document.getElementById('fToken').value = s ? (s.accessToken || '') : '';
   document.getElementById('fUid').value = s ? (s.uid || '') : '';
+  document.getElementById('fCurRatio').value = (s && s.curRatio) ? String(s.curRatio) : '';
   document.getElementById('fNote').value = s ? s.note : '';
   setKind(s ? s.kind : 'checkin');
   // 分组下拉：所有分组 + 「新建分组」入口
@@ -4223,6 +4236,7 @@ document.getElementById('btnSave').onclick = function(){
     apiKey: apiKeys[0] ? apiKeys[0].key : '',
     accessToken: document.getElementById('fToken').value.trim(),
     uid: document.getElementById('fUid').value.trim(),
+    curRatio: (function(v){ const x = Number(String(v).trim()); return (isFinite(x) && x > 0) ? x : ''; })(document.getElementById('fCurRatio').value),
     checkinUrl: document.getElementById('fCheckin').value.trim(),
     note: document.getElementById('fNote').value.trim(),
     group: groupName,
