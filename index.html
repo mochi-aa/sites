@@ -1611,7 +1611,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28c';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28d';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4236,32 +4236,56 @@ document.getElementById('proxyTest').onclick = function(){
     tip.textContent = '先填代理地址，再点「测一下」。';
     return;
   }
-  const target = (function(){
-    for (let i = 0; i < sites.length; i++){
-      const r = siteRoots(sites[i]);
-      if (r.length) return r[0].replace(/\/+$/, '') + '/api/status';
+  /* 依次拿前几个站点的 /api/status 试，任一成功即算通；被目标站拒机房 IP（代理回 502「中转没连上目标站」）不算代理的错 */
+  const roots = [];
+  for (let i = 0; i < sites.length && roots.length < 4; i++){
+    const r = siteRoots(sites[i]);
+    if (r.length){
+      const h = r[0].replace(/\/+$/, '');
+      if (roots.indexOf(h) < 0) roots.push(h);
     }
-    return '';
-  })();
-  const url = p + '?u=' + encodeURIComponent(target || 'https://example.com/');
+  }
+  if (!roots.length) roots.push('https://ai.xingheai.cc');
   const t0 = Date.now();
   btn.disabled = true;
   tip.className = 'tip';
   tip.textContent = '正在测…';
-  fetchOnce({ url: url, timeout: 12000 }).then(function(){
-    const ms = Date.now() - t0;
-    tip.className = 'tip tip-ok';
-    tip.textContent = '代理通，用时 ' + ms + ' 毫秒' + (ms > 3000 ? '（偏慢，读余额会等一会儿）' : '') + '。';
-  }, function(e){
-    const ms = Date.now() - t0;
-    const ab = /abort/i.test(String((e && e.message) || ''));
+  let i = 0, lastErr = null;
+  const blocked = [];
+  function finish(okHost, ms){
+    btn.disabled = false;
+    const tail = blocked.length ? '（' + blocked.join('、') + ' 拒绝机房 IP，它们走直连，不受影响）' : '';
+    if (okHost){
+      tip.className = 'tip tip-ok';
+      tip.textContent = '代理通，用时 ' + ms + ' 毫秒' + (ms > 3000 ? '（偏慢，读余额会等一会儿）' : '') + '。' + tail;
+      return;
+    }
+    if (blocked.length && !lastErr){
+      tip.className = 'tip tip-ok';
+      tip.textContent = '代理能连上（通道正常），但试的几个站点都拒了机房 IP：' + blocked.join('、') + '。它们走直连，不影响余额读取。';
+      return;
+    }
+    const ab = /abort/i.test(String((lastErr && lastErr.message) || ''));
     tip.className = 'tip tip-bad';
     tip.textContent = ab
-      ? '代理 ' + Math.round(ms / 1000) + ' 秒没回应：这个地址在你现在这个网络下连不上，换一个代理地址试试。'
-      : '代理返回了错误（' + ((e && (e.status ? 'HTTP ' + e.status : e.message)) || '连不上') + '）。地址写对了吗？末尾不要带斜杠。';
-  }).then(function(){
-    btn.disabled = false;
-  });
+      ? '代理 ' + Math.round((Date.now() - t0) / 1000) + ' 秒没回应：这个地址在你现在这个网络下连不上，换一个代理地址试试。'
+      : '代理返回了错误（' + ((lastErr && (lastErr.status ? 'HTTP ' + lastErr.status : lastErr.message)) || '连不上') + '）。地址写对了吗？末尾不要带斜杠。';
+  }
+  function step(){
+    if (i >= roots.length) return finish(null, 0);
+    const target = roots[i++] + '/api/status';
+    return fetchOnce({ url: p + '?u=' + encodeURIComponent(target), timeout: 12000 }).then(function(){
+      return finish(target.replace(/^https?:\/\//, '').replace(/\/api\/status$/, ''), Date.now() - t0);
+    }, function(e){
+      if (e && e.status === 502 && /中转没连上目标站/.test(String(e.body || ''))){
+        blocked.push(target.replace(/^https?:\/\//, '').replace(/\/api\/status$/, ''));
+      } else {
+        lastErr = e;
+      }
+      return step();
+    });
+  }
+  step();
 };
 document.getElementById('setProxy').addEventListener('change', function(e){
   globalProxy = String(e.target.value || '').trim().replace(/\/+$/, '');
