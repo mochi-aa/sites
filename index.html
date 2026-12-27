@@ -1226,7 +1226,8 @@ border:1px solid rgba(255,255,255,.92);
 .proxy-row{display:flex;align-items:center;gap:8px}
 .proxy-row .field{flex:1;min-width:0}
 .proxy-row .mini-btn{flex:none}
-.tip.tip-ok{color:var(--accent-ink)}
+.tip.tip-ok{color:var(--text);font-weight:600}
+.tip.tip-ok::before{content:"✓";color:var(--on);margin-right:4px;font-weight:800}
 .tip.tip-bad{color:var(--danger)}
 .ver-row{display:flex;align-items:center;gap:8px}
 .ver-num{flex:1;min-width:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -1673,7 +1674,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28x';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28y';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
