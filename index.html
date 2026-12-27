@@ -1716,7 +1716,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zy';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29d';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4170,6 +4170,11 @@ grid.addEventListener('click', function(e){
 // 结果行里的「去签到」：不拦默认动作（照常开新页去站里签），只是当场记成今天签过了，
 // 这样一键签到下次不会再把它拎出来排队
 document.addEventListener('click', function(e){
+  const any = e.target.closest('.ck-go');
+  if (any && any.dataset.mark !== '1'){
+    if (any.dataset.note === 'cond') toast('这站今天条件还不够，先别记已签到（达标后再点一键签到）');
+    return;
+  }
   const a = e.target.closest('.ck-go[data-mark="1"]');
   if (!a) return;
   const id = a.dataset.ckid;
@@ -4494,7 +4499,7 @@ const CK_LABEL = {
   authTok: '访问令牌无效',
   uid:     '缺用户 ID',
   noep:    '该站没有签到接口',
-  notoken: '没填访问令牌，跳过',
+  notoken: '没填访问令牌（可手动去签到）',
   verify:  '需要人机验证',
   cond:    '今日未达签到条件',
   net:     '连不上站点',
@@ -4508,7 +4513,7 @@ function ckClassify(j, status){
     return { state: 'ok', raw: msg, msg: '签到成功', award: (isFinite(aw) && aw > 0) ? aw : 0 };
   }
   // 「签到有门槛」：要昨日调用满 N 次、或消耗够额度才给签，不是验证码
-  if (/未达?标|未满足|不满足|未达签到条件|条件不足|条件未满|调用满|调用次数不足|昨日[^\n]{0,6}调用|未达要求|not eligible|threshold|not enough (calls|usage|quota)/i.test(msg + ' ' + code)) return { state: 'cond', raw: msg, msg: CK_LABEL.cond };
+  if (/未达?标|未满足|不满足|未达签到条件|条件不足|条件未满|调用满|调用次数不足|昨日[^\n]{0,6}调用|未达要求|还需|还差|集齐|complete \d+ (successful|valid)|successful (model )?calls|valid calls|requires? \d+|need(s)? \d+ (more )?|not eligible|threshold|not enough (calls|usage|quota)/i.test(msg + ' ' + code)) return { state: 'cond', raw: msg, msg: CK_LABEL.cond };
   if (/人机验证|安全验证|验证码|请先验证|需要验证|未通过[^\n]{0,8}验证|滑块|拖动|缺口|captcha|turnstile|cf-chl|challenge-platform|verification (required|failed)/i.test(msg + ' ' + code)) return { state: 'verify', raw: msg, msg: CK_LABEL.verify };
   if (/已经?签到|已签|already|checked[\s-]?in/i.test(msg)) return { state: 'already', raw: msg, msg: '今日已签到' };
   // 「未开启」这类话不再单独判成「没开签到」：有的站其实开着、只是要过滑块，
@@ -4516,7 +4521,7 @@ function ckClassify(j, status){
 
   if (/ACCESS_TOKEN_SCOPE_DENIED|scope/i.test(code) || (/permission/i.test(msg) && /wallet|write/i.test(msg + code))) return { state: 'scope', raw: msg, msg: CK_LABEL.scope };
   if (/insufficient privileges|权限不足/i.test(msg)) return { state: 'priv', raw: msg, msg: CK_LABEL.priv };
-  if (/invalid access token|令牌无效|legacy access token|retired|未登录|not logged/i.test(msg)) return { state: 'authTok', raw: msg, msg: CK_LABEL.authTok };
+  if (/invalid access token|invalid token|令牌无效|无效的令牌|legacy access token|retired|未登录|not logged/i.test(msg)) return { state: 'authTok', raw: msg, msg: CK_LABEL.authTok };
   if (/New-Api-User[^\n]*not provided/i.test(msg)) return { state: 'uid', raw: msg, msg: '缺用户 ID（填上再试）' };
   if (status === 404) return { state: 'noep', raw: msg, msg: CK_LABEL.noep };
   if (!status) return { state: 'net', raw: msg, msg: CK_LABEL.net };
@@ -4552,7 +4557,9 @@ function ckOnce(root, s, useProxy, timeout, path){
     // 站点直接回挑战页（CF 盾 / Turnstile）而不是 JSON，同样算「要过一次验证」
     if (/turnstile|captcha|cf-chl|challenge-platform/i.test(body)) return { state: 'verify', raw: '', msg: CK_LABEL.verify };
     // 回的是普通网页（比如把签到页当接口打了）：说明这条路径不是接口，换下一条，别报「连不上」
-    if (/<html|<!doctype/i.test(body)) return { state: 'noep', raw: '', msg: CK_LABEL.noep };
+    const st0 = (e && e.status) || 0;
+    if (/<html|<!doctype/i.test(body) && (st0 === 0 || st0 === 404 || (st0 >= 200 && st0 < 300)))
+      return { state: 'noep', raw: '', msg: CK_LABEL.noep };
     return c;
   });
 }
@@ -4631,18 +4638,75 @@ const CK_RANK = {
   off: 4, noep: 4,
   ok: 6, already: 6
 };
+/* 站点有没有「访问令牌」这一套：new-api 在 /api/status 里用 user_access_token_enabled 明说。
+   明确是 false 的站，就别再让人找「建令牌」了，直接手动签到。
+   结果按站点 id 记在内存里（同一次会话不再重复问） */
+const tokFlagCache = {};
+function probeTokenSupport(s, cb){
+  if (typeof tokFlagCache[s.id] === 'boolean'){ cb(tokFlagCache[s.id]); return; }
+  const roots = siteRoots(s);
+  const gp = String(globalProxy || '').trim();
+  let i = 0;
+  function take(j){
+    const d = (j && j.data) || {};
+    if (typeof d.user_access_token_enabled === 'boolean'){
+      tokFlagCache[s.id] = d.user_access_token_enabled;
+      cb(d.user_access_token_enabled);
+      return true;
+    }
+    return false;
+  }
+  function next(){
+    if (i >= roots.length){ cb(null); return; }
+    const url = roots[i++] + '/api/status';
+    fetchOnce({ url: url, timeout: 9000 }).then(function(j){
+      if (take(j)) return;
+      if (gp) fetchOnce({ url: gp + '?u=' + encodeURIComponent(url), timeout: 12000 })
+        .then(function(j2){ if (!take(j2)) next(); }, next);
+      else next();
+    }, function(){
+      if (gp) fetchOnce({ url: gp + '?u=' + encodeURIComponent(url), timeout: 12000 })
+        .then(function(j2){ if (!take(j2)) next(); }, next);
+      else next();
+    });
+  }
+  next();
+}
 function ckActOf(s, state){
   const origin = siteOrigin(s.homeUrl);
   if (!origin) return null;
-  if (state === 'notoken' || state === 'scope' || state === 'priv' || state === 'authTok' || state === 'uid'){
+  // 没填令牌（或这站压根没有令牌入口）：别往控制台送，直接去签到页——那儿才看得到「缺什么条件」
+  if (state === 'notoken'){
+    return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: true };
+  }
+  if (state === 'scope' || state === 'priv' || state === 'authTok' || state === 'uid'){
+    // 这几个是「令牌有了但不好使」，才需要去建/改令牌；站点自己说没有令牌体系就别指过去了
+    if (tokFlagCache[s.id] === false){
+      return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: true, note: 'cond' };
+    }
     return { href: origin + '/console/personal', label: '建令牌', ghost: true };
   }
-  if (state === 'verify' || state === 'cond' || state === 'fail' || state === 'net' || state === 'off'){
+  if (state === 'cond'){
+    // 条件没达成的站，跳过去也签不上：只当「去看看条件」，不标已签到
+    return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: false, note: 'cond' };
+  }
+  if (state === 'verify' || state === 'fail' || state === 'net' || state === 'off'){
     // 自动签不上时，直接把人送到这站的签到页，手动点一次
     // 手动去签到：点了就当今天签过了（回来不用再找这张卡），所以带 mark 标记
     return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: true };
   }
   return null;
+}
+/* 条件类回执：从站点原话里抠出「还差什么」，显示成一句人话，别让整行只剩一句报错 */
+function condNote(raw){
+  const t = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const br = t.match(/[（(]([^（）()]{2,30})[）)]/);            // 站点把解释写在括号里（酒栈那种）
+  if (br) return br[1].trim();
+  const nums = t.match(/\d+(?:\.\d+)?/g) || [];
+  if (nums.length && /calls?|调用|次数|成功/i.test(t)) return '还需成功调用 ' + nums[0] + ' 次';
+  if (nums.length) return '还差 ' + nums[0] + (/¥|\$|元/i.test(t) ? ' 元' : '');
+  return '';
 }
 function ckPaint(id, state, text, running){
   const row = document.querySelector('.ck-row[data-ck="' + id + '"]');
@@ -4667,6 +4731,7 @@ function ckPaint(id, state, text, running){
     }
     a.href = act.href;
     a.dataset.mark = act.mark ? '1' : '0';
+    a.dataset.note = act.note || '';
     a.dataset.ckid = id;
     a.innerHTML = '<span>' + esc(act.label.replace(/\s*↗\s*$/, '')) + '</span>';
     a.className = 'ck-go' + (act.ghost ? ' ghost' : '');
@@ -4710,7 +4775,15 @@ function runCheckinAll(){
   // 已签到的、没填令牌的先各就各位（带跳转按钮），跑批时不用再碰
   list.forEach(function(s){
     if (isChecked(s)) ckPaint(s.id, 'already', CK_LABEL.already);
-    else if (!String(s.accessToken || '').trim()){ ckPaint(s.id, 'notoken', CK_LABEL.notoken); cnt.notoken++; }
+    else if (!String(s.accessToken || '').trim()){
+      ckPaint(s.id, 'notoken', CK_LABEL.notoken);
+      cnt.notoken++;
+      probeTokenSupport(s, function(enabled){
+        if (enabled === false){
+          ckPaint(s.id, 'notoken', '该站无法创建令牌，请手动去签到');
+        }
+      });
+    }
   });
   let idx = 0;
   sumEl.textContent = '正在签到 0/' + todo.length + '…';
@@ -4754,7 +4827,12 @@ function runCheckinAll(){
         else if (st === 'cond') cnt.cond++;
         else cnt.bad++;
         if (st === 'net' || st === 'fail') badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
-        ckPaint(s.id, st, r.msg || CK_LABEL[st] || CK_LABEL.fail);
+        let line = r.msg || CK_LABEL[st] || CK_LABEL.fail;
+        if (st === 'cond'){                                  // 条件类：把「还差几次/多少钱」一并写出来
+          const note = condNote(r.raw);
+          line = CK_LABEL.cond + (note ? ' · ' + note : '');
+        }
+        ckPaint(s.id, st, line);
       }
       next();
     }, function(e){
@@ -4803,7 +4881,7 @@ function ckSumPaint(){
     if (cnt.ok) parts.push('签到成功 ' + cnt.ok);
     if (cnt.alr) parts.push('今日已签到 ' + cnt.alr);
     if (!parts.length) parts.push('没有可签到的站点');
-    if ((cnt.tok || cnt.notoken) && !cnt.bad) parts.push('点行尾「建令牌」补上就能自动签');
+    if (cnt.tok && !cnt.bad) parts.push('点行尾「建令牌」补上权限就能自动签');
     el.innerHTML = parts.map(function(t){
       return '<span class="ck-pt">' + esc(t) + '</span>';
     }).join('<span class="ck-dot">·</span>');
