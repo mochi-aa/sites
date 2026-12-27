@@ -791,25 +791,26 @@ border:1px solid rgba(255,255,255,.92);
 .ck-s.bad{color:var(--danger)}
 /* 行尾的「去签到 / 建令牌」：一颗贴合内容的小胶囊，不做成裸文字也不铺满整行 */
 .ck-go{
-  flex:none;display:inline-flex;align-items:center;gap:3px;
-  padding:4px 10px;border-radius:999px;border:none;
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  padding:5px 12px;border-radius:999px;border:none;text-align:center;
   background:var(--accent);color:var(--accent-ink);
   font-size:11px;font-weight:800;letter-spacing:.01em;
-  text-decoration:none;white-space:nowrap;line-height:1.2;
+  text-decoration:none;white-space:nowrap;line-height:1;
   box-shadow:0 3px 10px -4px rgba(0,0,0,.35);
   transition:transform .12s var(--ease),box-shadow .12s var(--ease);
 }
 .ck-go:active{transform:scale(.96)}
+/* 中文的字面在行盒里天然偏上一点，往下补 0.5px，四边留白才真正等距 */
+.ck-go>span{display:block;transform:translateY(.5px)}
 /* 次一级动作（建令牌）走描边：用同一支强调色的线，浅底皮肤上也看得见 */
 .ck-go.ghost{
   background:transparent;color:var(--accent);
   box-shadow:none;border:1px solid currentColor;font-weight:700;
 }
-.ck-go::after{content:"↗";font-size:10px;opacity:.85}
 /* 印刷皮肤：直角版块 + 深色细线 + 粉墨实色，带一点印刷位移；列表也跟着走直角 */
 [data-skin="riso"] .ck-list{border-radius:0;border:1px solid rgba(37,99,235,.55)}
 [data-skin="riso"] .ck-go{
-  border-radius:0;letter-spacing:.02em;padding:3px 9px;
+  border-radius:0;letter-spacing:.02em;padding:5px 11px;
   background:var(--accent);color:var(--accent-ink);
   border:1px solid rgba(26,26,26,.85);
   box-shadow:2px 2px 0 rgba(37,99,235,.45);
@@ -1712,7 +1713,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28ze';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zf';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4560,7 +4561,7 @@ function ckPaint(id, state, text, running){
       row.appendChild(a);
     }
     a.href = act.href;
-    a.textContent = act.label;
+    a.innerHTML = '<span>' + esc(act.label.replace(/\s*↗\s*$/, '')) + '</span>';
     a.className = 'ck-go' + (act.ghost ? ' ghost' : '');
     row.classList.add('has-act');
   } else if (a){
