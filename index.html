@@ -1716,7 +1716,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zo';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zr';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4567,9 +4567,9 @@ function ckActOf(s, state){
   const origin = siteOrigin(s.homeUrl);
   if (!origin) return null;
   if (state === 'notoken' || state === 'scope' || state === 'priv' || state === 'authTok' || state === 'uid'){
-    return { href: origin + '/console/token', label: '建令牌', ghost: true };
+    return { href: origin + '/console/personal', label: '建令牌', ghost: true };
   }
-  if (state === 'verify' || state === 'fail' || state === 'net'){
+  if (state === 'verify' || state === 'fail' || state === 'net' || state === 'off'){
     // 自动签不上时，直接把人送到这站的签到页，手动点一次
     return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到' };
   }
@@ -4605,8 +4605,11 @@ function ckPaint(id, state, text, running){
 }
 function runCheckinAll(){
   if (ckRunning) return;
-  const list = sites.filter(function(s){ return s.kind === 'checkin'; });
-  if (!list.length){ toast('没有设成「要签到」的站点'); return; }
+  const list = sites.filter(function(s){ return s.kind === 'checkin' && !isChecked(s); });
+  if (!list.length){
+    toast(sites.some(function(s){ return s.kind === 'checkin'; }) ? '今天的签到都完成了' : '没有设成「要签到」的站点');
+    return;
+  }
   ckRunning = true;
   const modes = document.getElementById('ckModes');
   const run = document.getElementById('ckRun');
@@ -4667,16 +4670,17 @@ function runCheckinAll(){
       } else {
         const st = r.state;
         if (st === 'off'){
+          // 站点自己说没开签到：只在这一次结果里说明，绝不改站点属性
+          // （有的站其实有签到、只是要过验证码，自动一改就把「去签到」入口弄没了）
           cnt.off++;
-          // 站点自己说没开签到：把卡片的「要签到」关掉，下次不再拿它去排队
-          if (s.kind === 'checkin'){ s.kind = 'nocheckin'; saveSites(); }
+          if (s.kind === 'checkin') s.lastOffHint = 1;
         } else if (st === 'noep') cnt.noep++;
         else if (st === 'scope' || st === 'priv' || st === 'authTok' || st === 'uid') cnt.tok++;
         else if (st === 'notoken') cnt.notoken++;
         else if (st === 'verify') cnt.verify++;
         else cnt.bad++;
         if (st === 'net' || st === 'fail') badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
-        ckPaint(s.id, st, st === 'off' ? (CK_LABEL.off + ' · 已改为不用签到') : (r.msg || CK_LABEL.fail));
+        ckPaint(s.id, st, r.msg || CK_LABEL[st] || CK_LABEL.fail);
       }
       next();
     }, function(e){
@@ -4703,7 +4707,7 @@ function runCheckinAll(){
     if (cnt.bad) parts.push('失败 ' + cnt.bad);
     if (cnt.tok) parts.push('要补令牌 ' + cnt.tok);
     if (cnt.notoken) parts.push('没填令牌 ' + cnt.notoken);
-    if (cnt.off) parts.push('没开签到 ' + cnt.off + '（已改为不用签到）');
+    if (cnt.off) parts.push('没开签到 ' + cnt.off);
     if (cnt.noep) parts.push('没有签到接口 ' + cnt.noep);
     if (cnt.verify) parts.push('需要人机验证 ' + cnt.verify);
     if (!parts.length) parts.push('没有可签到的站点');
