@@ -804,8 +804,16 @@ border:1px solid rgba(255,255,255,.92);
   box-shadow:none;border:var(--border);font-weight:700;
 }
 .ck-go::after{content:"↗";font-size:10px;opacity:.85}
+/* 印刷皮肤的语汇是直角版块：按钮跟着走方形，不带柔和投影 */
+[data-skin="riso"] .ck-go{
+  border-radius:0;box-shadow:none;
+  letter-spacing:.02em;padding:4px 9px;
+}
+[data-skin="riso"] .ck-go.ghost{border-radius:0}
 .ck-row.has-act .ck-s{max-width:44%}
 .ck-row .ck-s.bad{white-space:normal;overflow:visible;text-overflow:clip}
+/* 权限类原因经常带英文串，别用省略号吃掉后半句 */
+.ck-row.has-act .ck-s.warn{white-space:normal;overflow:visible;text-overflow:clip}
 .ck-row.running .ck-s{color:var(--accent)}
 
 /* 悬浮按钮（新增）：固定右下，与左下的一键签到齐平 */
@@ -1694,7 +1702,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zc';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zd';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2039,9 +2047,9 @@ function render(){
   }
   renderStats();
   renderTabs();
-  // 没有待签到站点时隐藏一键签到钮，避免遮挡最后一行卡片
+  // 一键签到钮常驻左下角：没有待签到站点也在，点了会告诉你「今天的签到都完成了」
   const fab2Btn = document.getElementById('btnCheckinAll');
-  if (fab2Btn) fab2Btn.style.display = pendingCheckinSites().length ? '' : 'none';
+  if (fab2Btn) fab2Btn.style.display = '';
   const list = visibleSites();
   if (!list.length) {
     const hint = sites.length === 0 ? '还没有站点，点右下角按钮新增'
