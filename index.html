@@ -787,13 +787,23 @@ border:1px solid rgba(255,255,255,.92);
 .ck-s.alr{color:var(--muted)}
 .ck-s.warn{color:var(--accent)}
 .ck-s.bad{color:var(--danger)}
-/* 行尾的「建令牌 / 打开站点」小按钮：只在需要动手的行出现 */
+/* 行尾的「去签到 / 建令牌」：一颗贴合内容的小胶囊，不做成裸文字也不铺满整行 */
 .ck-go{
-  flex:none;padding:2px 7px;border-radius:999px;
-  background:var(--chip);border:var(--border);
-  font-size:10.5px;font-weight:700;color:var(--text);
-  text-decoration:none;white-space:nowrap;
+  flex:none;display:inline-flex;align-items:center;gap:3px;
+  padding:4px 10px;border-radius:999px;border:none;
+  background:var(--accent);color:var(--accent-ink);
+  font-size:11px;font-weight:800;letter-spacing:.01em;
+  text-decoration:none;white-space:nowrap;line-height:1.2;
+  box-shadow:0 3px 10px -4px rgba(0,0,0,.35);
+  transition:transform .12s var(--ease),box-shadow .12s var(--ease);
 }
+.ck-go:active{transform:scale(.96)}
+/* 次一级动作（建令牌）用浅底描边，免得一行里两颗一样抢眼 */
+.ck-go.ghost{
+  background:var(--chip);color:var(--text);
+  box-shadow:none;border:var(--border);font-weight:700;
+}
+.ck-go::after{content:"↗";font-size:10px;opacity:.85}
 .ck-row.has-act .ck-s{max-width:44%}
 .ck-row .ck-s.bad{white-space:normal;overflow:visible;text-overflow:clip}
 .ck-row.running .ck-s{color:var(--accent)}
@@ -1684,7 +1694,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zb';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zc';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4504,7 +4514,7 @@ function ckActOf(s, state){
   const origin = siteOrigin(s.homeUrl);
   if (!origin) return null;
   if (state === 'notoken' || state === 'scope' || state === 'priv' || state === 'authTok' || state === 'uid'){
-    return { href: origin + '/console/token', label: '建令牌' };
+    return { href: origin + '/console/token', label: '建令牌', ghost: true };
   }
   if (state === 'fail' || state === 'net'){
     // 自动签不上时，直接把人送到这站的签到页，手动点一次
@@ -4532,7 +4542,8 @@ function ckPaint(id, state, text, running){
       row.appendChild(a);
     }
     a.href = act.href;
-    a.textContent = act.label + ' ↗';
+    a.textContent = act.label;
+    a.className = 'ck-go' + (act.ghost ? ' ghost' : '');
     row.classList.add('has-act');
   } else if (a){
     a.remove();
@@ -4600,12 +4611,16 @@ function runCheckinAll(){
         } else { cnt.alr++; ckPaint(s.id, 'already', CK_LABEL.already); }
       } else {
         const st = r.state;
-        if (st === 'off' || st === 'noep') cnt[st]++;
+        if (st === 'off'){
+          cnt.off++;
+          // 站点自己说没开签到：把卡片的「要签到」关掉，下次不再拿它去排队
+          if (s.kind === 'checkin'){ s.kind = 'nocheckin'; saveSites(); }
+        } else if (st === 'noep') cnt.noep++;
         else if (st === 'scope' || st === 'priv' || st === 'authTok' || st === 'uid') cnt.tok++;
         else if (st === 'notoken') cnt.notoken++;
         else cnt.bad++;
         if (st === 'net' || st === 'fail') badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
-        ckPaint(s.id, st, r.msg || CK_LABEL.fail);
+        ckPaint(s.id, st, st === 'off' ? (CK_LABEL.off + ' · 已改为不用签到') : (r.msg || CK_LABEL.fail));
       }
       next();
     }, function(e){
@@ -4632,7 +4647,7 @@ function runCheckinAll(){
     if (cnt.bad) parts.push('失败 ' + cnt.bad);
     if (cnt.tok) parts.push('要补令牌 ' + cnt.tok);
     if (cnt.notoken) parts.push('没填令牌 ' + cnt.notoken);
-    if (cnt.off) parts.push('没开签到 ' + cnt.off);
+    if (cnt.off) parts.push('没开签到 ' + cnt.off + '（已改为不用签到）');
     if (cnt.noep) parts.push('没有签到接口 ' + cnt.noep);
     let txt = parts.length ? parts.join(' · ') : '没有可签到的站点';
     if ((cnt.tok || cnt.notoken) && !cnt.bad) txt += '｜点行尾「建令牌」补上就能自动签';
