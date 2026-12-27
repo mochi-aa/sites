@@ -785,7 +785,16 @@ border:1px solid rgba(255,255,255,.92);
 .ck-s{flex:none;max-width:62%;text-align:right;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-s.ok{color:var(--on)}
 .ck-s.alr{color:var(--muted)}
+.ck-s.warn{color:var(--accent)}
 .ck-s.bad{color:var(--danger)}
+/* 行尾的「建令牌 / 打开站点」小按钮：只在需要动手的行出现 */
+.ck-go{
+  flex:none;padding:2px 7px;border-radius:999px;
+  background:var(--chip);border:var(--border);
+  font-size:10.5px;font-weight:700;color:var(--text);
+  text-decoration:none;white-space:nowrap;
+}
+.ck-row.has-act .ck-s{max-width:44%}
 .ck-row .ck-s.bad{white-space:normal;overflow:visible;text-overflow:clip}
 .ck-row.running .ck-s{color:var(--accent)}
 
@@ -1675,7 +1684,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28z';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28za';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2322,9 +2331,10 @@ function paintCardBal(id, res){
   if (row) row.classList.toggle('show', !!txt);
 }
 /* 手动刷新单个站点的余额：卡片和详情页共用 */
-function refreshBal(id){
+function refreshBal(id, opt){
   const s = sites.find(function(x){ return x.id === id; });
-  if (!s) return;
+  if (!s) return Promise.resolve(null);
+  const quiet = !!(opt && opt.quiet);   // 签到后批量刷余额时，别逐站弹 toast
   s.__balQ = false;
   const btns = [].slice.call(document.querySelectorAll('[data-balref="' + id + '"], [data-balref="__detail__"]'));
   btns.forEach(function(b){ b.classList.add('spin'); });   // 只转图标，卡片上的数字原地留着
@@ -2332,13 +2342,15 @@ function refreshBal(id){
     btns.forEach(function(b){ b.classList.remove('spin'); });
     if (detailId === id) paintBalance(res);
     if (!res || res.err){
-      const k = (res && BAL_ERR[res.err]) || BAL_ERR.fail;
-      toast('余额读不到：' + k.short);
+      if (!quiet){
+        const k = (res && BAL_ERR[res.err]) || BAL_ERR.fail;
+        toast('余额读不到：' + k.short);
+      }
       return;
     }
-    toast('余额已更新');
+    if (!quiet) toast('余额已更新');
   };
-  fetchBalance(s).then(function(res){
+  return fetchBalance(s).then(function(res){
     res.at = Date.now();
     saveBal(id, res);
     paintCardBal(id, res);
@@ -2350,7 +2362,8 @@ function refreshBal(id){
         if (detailId === id) paintBalance(c);
       }
     });
-  }).catch(function(){ done(null); });
+    return res;
+  }).catch(function(){ done(null); return null; });
 }
 
 function pumpCardBal(){
@@ -4475,13 +4488,55 @@ function checkinSite(s){
 }
 /* 一键跑完：先跑没签到的，已签到的直接标一下，不白跑一次请求 */
 let ckRunning = false;
+/* 结果分四档：签到成功绿、已签/没开/跳过灰、要补令牌/权限橙、连不上或报错红
+   —— 只有「真失败」才标红，别把「这站没开签到」也算成失败 */
+const CK_CLASS = {
+  ok: 'ok', already: 'alr', notoken: 'alr', off: 'alr', noep: 'alr',
+  scope: 'warn', priv: 'warn', authTok: 'warn', uid: 'warn',
+  net: 'bad', fail: 'bad'
+};
+/* 排序权重：越需要你动手的越靠前（0 最前） */
+const CK_RANK = {
+  fail: 0, net: 0, notoken: 1, scope: 2, priv: 2, authTok: 2, uid: 2,
+  noep: 3, off: 3, ok: 4, already: 4
+};
+function ckActOf(s, state){
+  const origin = siteOrigin(s.homeUrl);
+  if (!origin) return null;
+  if (state === 'notoken' || state === 'scope' || state === 'priv' || state === 'authTok' || state === 'uid'){
+    return { href: origin + '/console/token', label: '建令牌' };
+  }
+  if (state === 'fail' || state === 'net'){
+    return { href: safeUrl(s.homeUrl) || origin, label: '打开站点' };
+  }
+  return null;
+}
 function ckPaint(id, state, text, running){
   const row = document.querySelector('.ck-row[data-ck="' + id + '"]');
   if (!row) return;
   const box = row.querySelector('.ck-s');
-  box.className = 'ck-s ' + (state === 'ok' ? 'ok' : state === 'already' || state === 'notoken' ? 'alr' : state === 'running' ? 'running' : 'bad');
+  box.className = 'ck-s ' + (running ? 'running' : (CK_CLASS[state] || 'bad'));
   box.textContent = text;
   row.classList.toggle('running', !!running);
+  row.setAttribute('data-rank', String(running ? 5 : (CK_RANK[state] != null ? CK_RANK[state] : 0)));
+  const st = sites.find(function(x){ return x.id === id; });
+  const act = (!running && st) ? ckActOf(st, state) : null;
+  let a = row.querySelector('.ck-go');
+  if (act){
+    if (!a){
+      a = document.createElement('a');
+      a.className = 'ck-go';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      row.appendChild(a);
+    }
+    a.href = act.href;
+    a.textContent = act.label + ' ↗';
+    row.classList.add('has-act');
+  } else if (a){
+    a.remove();
+    row.classList.remove('has-act');
+  }
 }
 function runCheckinAll(){
   if (ckRunning) return;
@@ -4506,57 +4561,85 @@ function runCheckinAll(){
     listEl.appendChild(row);
   });
   const todo = list.filter(function(s){ return !isChecked(s) && String(s.accessToken || '').trim(); });
-  // 只数「还没签到、又没填令牌」的，已签到的别重复计一遍
-  const tokenMissing = list.filter(function(s){ return !isChecked(s) && !String(s.accessToken || '').trim(); }).length;
-  // 已经标过签到的先算进「今日已签到」，免得列表一片「已签到」而汇总里显示成「跳过」
-  let idx = 0, ok = 0, bad = 0, badList = [];
-  let alr = list.filter(isChecked).length;
+  // 分开计数：成功 / 已签 / 没开签到 / 要补令牌 / 没填令牌 / 真失败
+  const cnt = { ok: 0, alr: list.filter(isChecked).length, off: 0, noep: 0, tok: 0, notoken: 0, bad: 0 };
+  const badList = [];
+  // 已签到的、没填令牌的先各就各位（带跳转按钮），跑批时不用再碰
+  list.forEach(function(s){
+    if (isChecked(s)) ckPaint(s.id, 'already', CK_LABEL.already);
+    else if (!String(s.accessToken || '').trim()){ ckPaint(s.id, 'notoken', CK_LABEL.notoken); cnt.notoken++; }
+  });
+  let idx = 0;
   sumEl.textContent = '正在签到 0/' + todo.length + '…';
   function next(){
     if (idx >= todo.length) return finish();
     const s = todo[idx++];
     ckPaint(s.id, 'running', '签到中…', true);
     sumEl.textContent = '正在签到 ' + idx + '/' + todo.length + '…';
+    const beforeTxt = balTextOf(s, balCache[s.id]);      // 签到前的余额，用来标出变化
     checkinSite(s).then(function(r){
       if (r.state === 'ok' || r.state === 'already'){
         s.lastCheckin = today();
         saveSites();
         if (r.state === 'ok'){
-          ok++;
+          cnt.ok++;
           let txt = CK_LABEL.ok;
           if (r.award){
             const m = moneyOf(s, r.award / siteQuotaPerUnitOf(s));
             if (m.known) txt += ' +' + m.sym + money(m.v);
           }
           ckPaint(s.id, 'ok', txt);
-          refreshBal(s.id);                    // 签到会加额度，顺手重读这站余额
-        } else { alr++; ckPaint(s.id, 'already', CK_LABEL.already); }
+          // 签到会加额度：顺手重读这站余额，并把它标在结果里（静默，不逐站弹提示）
+          refreshBal(s.id, { quiet: true }).then(function(res){
+            const afterTxt = balTextOf(s, res || balCache[s.id]);
+            if (beforeTxt && afterTxt && afterTxt !== beforeTxt){
+              ckPaint(s.id, 'ok', txt + ' · ' + beforeTxt + '→' + afterTxt);
+            }
+          });
+        } else { cnt.alr++; ckPaint(s.id, 'already', CK_LABEL.already); }
       } else {
-        bad++; badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
-        ckPaint(s.id, 'bad', r.msg || CK_LABEL.fail);
+        const st = r.state;
+        if (st === 'off' || st === 'noep') cnt[st]++;
+        else if (st === 'scope' || st === 'priv' || st === 'authTok' || st === 'uid') cnt.tok++;
+        else if (st === 'notoken') cnt.notoken++;
+        else cnt.bad++;
+        if (st === 'net' || st === 'fail') badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
+        ckPaint(s.id, st, r.msg || CK_LABEL.fail);
       }
       next();
     }, function(e){
-      bad++; badList.push(s.name + '：连不上');
-      ckPaint(s.id, 'bad', CK_LABEL.net);
+      cnt.bad++;
+      badList.push(s.name + '：连不上');
+      ckPaint(s.id, 'net', CK_LABEL.net);
       next();
     });
   }
+  /* 收尾：把最需要动手的排到最前（失败 → 没填令牌 → 要补令牌 → 没开签到 → 成功/已签） */
+  function sortRows(){
+    const kids = [].slice.call(listEl.children);
+    kids.sort(function(a, b){
+      return (Number(a.getAttribute('data-rank')) || 0) - (Number(b.getAttribute('data-rank')) || 0);
+    });
+    kids.forEach(function(k){ listEl.appendChild(k); });
+  }
   function finish(){
     ckRunning = false;
+    sortRows();
     const parts = [];
-    if (ok) parts.push('签到成功 ' + ok);
-    if (alr) parts.push('今日已签到 ' + alr);
-    if (bad) parts.push('失败 ' + bad);
-    if (tokenMissing) parts.push('没填令牌 ' + tokenMissing);
+    if (cnt.ok) parts.push('签到成功 ' + cnt.ok);
+    if (cnt.alr) parts.push('今日已签到 ' + cnt.alr);
+    if (cnt.bad) parts.push('失败 ' + cnt.bad);
+    if (cnt.tok) parts.push('要补令牌 ' + cnt.tok);
+    if (cnt.notoken) parts.push('没填令牌 ' + cnt.notoken);
+    if (cnt.off) parts.push('没开签到 ' + cnt.off);
+    if (cnt.noep) parts.push('没有签到接口 ' + cnt.noep);
     let txt = parts.length ? parts.join(' · ') : '没有可签到的站点';
-    if (badList.length) txt += '｜失败的可用「逐个打开签到页」兜底';
-    else if (!ok && tokenMissing) txt += '｜这些站填上访问令牌就能自动签';
+    if ((cnt.tok || cnt.notoken) && !cnt.bad) txt += '｜点行尾「建令牌」补上就能自动签';
     sumEl.textContent = txt;
     render();
-    if (bad && !ok && !alr) toast('签到失败 ' + bad + ' 个，原因见列表');
-    else if (ok) toast('签到成功 ' + ok + ' 个');
-    else if (!bad) toast('今天的签到都完成了');
+    if (cnt.bad && !cnt.ok && !cnt.alr) toast('有 ' + cnt.bad + ' 个没签上，原因见列表');
+    else if (cnt.ok) toast('签到成功 ' + cnt.ok + ' 个');
+    else if (!cnt.bad) toast('今天的签到都处理完了');
   }
   next();
 }
