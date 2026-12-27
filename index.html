@@ -809,21 +809,21 @@ border:1px solid rgba(255,255,255,.92);
 }
 /* 印刷皮肤：直角版块 + 深色细线 + 粉墨实色，带一点印刷位移；列表也跟着走直角 */
 [data-skin="riso"] .ck-list{border-radius:0;border:1px solid rgba(37,99,235,.55)}
-/* 印刷皮肤里「要你补令牌」这类用蓝墨说，粉墨的彩度撑不住小字，红色只留给真失败 */
-[data-skin="riso"] .ck-s.warn{color:var(--ink-blue)}
+/* 警示文字用更深的玫瑰墨，小字才压得住纸底 */
+[data-skin="riso"] .ck-s.warn{color:#d6396b}
 [data-skin="riso"] .ck-go{
   border-radius:0;letter-spacing:.02em;padding:5px 11px;
-  /* 蓝墨实块 + 纸白字：跟这一版到处用的蓝色细线同一支墨，粉墨只留给警示文字 */
-  background:var(--ink-blue);color:#fffdf5;
-  border:1px solid rgba(26,26,26,.85);
-  box-shadow:2px 2px 0 rgba(26,26,26,.22);
+  /* 淡粉墨块 + 黑字：印在纸上的浅粉，不用高饱和荧光 */
+  background:#ffd3e0;color:var(--text);
+  border:1px solid rgba(26,26,26,.7);
+  box-shadow:2px 2px 0 rgba(26,26,26,.14);
   font-weight:700;
 }
-[data-skin="riso"] .ck-go:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(26,26,26,.22)}
+[data-skin="riso"] .ck-go:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(26,26,26,.14)}
 [data-skin="riso"] .ck-go.ghost{
   background:var(--surface);color:var(--text);
-  border:1px solid rgba(37,99,235,.75);
-  box-shadow:2px 2px 0 rgba(37,99,235,.18);
+  border:1px solid rgba(240,143,179,.95);
+  box-shadow:2px 2px 0 rgba(26,26,26,.10);
 }
 .ck-row.running .ck-s{color:var(--accent)}
 /* 汇总行：每段整体不拆，分隔点跟着前一段走，别掉到行首 */
@@ -1716,7 +1716,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zg';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zh';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
