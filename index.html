@@ -1716,7 +1716,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zn';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zo';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2884,6 +2884,8 @@ function groupRatioOf(g){
 let modelPriced = false;
 let modelAt = 0;
 let modelErr = '';
+let modelErrMsg = '';        // 站点自己回的那句话（401 时用来指路）
+let modelErrFrom = '';       // 这句话是哪一类请求回的：pricing / models
 let modelLoading = false;
 let modelSeq = 0;
 let modelFilter = 'all';
@@ -3037,8 +3039,8 @@ function modelCandidates(s){
   if (origin && origin !== root && token) add(origin + '/api/pricing', token, 'pricing', uid);
   if (root) add(root + '/api/ratio_config', '', 'ratio');   // 有的站点关了 /api/pricing，这个还开着
   if (origin && origin !== root) add(origin + '/api/ratio_config', '', 'ratio');
-  if (root) add(root + '/v1/models', key);
-  if (apiBase) add(apiBase + '/models', key);
+  if (root) add(root + '/v1/models', key, key ? 'models' : 'pricing');
+  if (apiBase) add(apiBase + '/models', key, key ? 'models' : 'pricing');
   if (root) add(root + '/api/models', key);
   if (root && token) add(root + '/api/models', token, 'models', uid);
   return out;
@@ -3226,7 +3228,7 @@ function fetchModelData(s, onStep){
   const list = modelCandidates(s);
   let i = 0;
   const deadline = Date.now() + 26000;   // 整轮最多等 26 秒，到点就收手给结论
-  const why = { auth: false, blocked: false, guard: false, status: 0, proxyTimeout: false };
+  const why = { auth: false, blocked: false, guard: false, status: 0, proxyTimeout: false, msg: '', msgAuthed: false };
   let proxyTries = 0;                 // 一轮里代理最多试几次（每个地址都值得带着令牌试一遍）
   function next(){
     if (i >= list.length || Date.now() > deadline) {
@@ -3236,7 +3238,9 @@ function fetchModelData(s, onStep){
           : why.guard ? 'guard'
           : why.auth ? 'auth'
           : (why.blocked ? 'blocked' : 'no-source'),
-        status: why.status || 0
+        status: why.status || 0,
+        msg: why.msg || '',
+        msgFrom: why.msgFrom || ''
       });
     }
     const c = list[i++];
@@ -3255,6 +3259,10 @@ function fetchModelData(s, onStep){
       else if (e && e.status === 401) why.auth = true;
       else if (e && e.status) why.status = e.status;
       else why.blocked = true;   // TypeError（跨域被拦）、超时、断网
+      // 记下站点原话：带着密钥/令牌还被拒时的那句最有用（能看出是密钥失效还是没权限）
+      const m0 = e && e.serverMsg ? String(e.serverMsg).trim() : '';
+      const authed = !!(c.key || c.uid);
+      if (m0 && (!why.msg || (authed && !why.msgAuthed))){ why.msg = m0; why.msgAuthed = authed; why.msgFrom = c.kind; }
       // 站点其实公开了价单、只是没给跨域头（例如 api.jiuzhan.top）：
       // 用「设置」里的余额代理把这份 JSON 转回来
       const proxy = String(globalProxy || '').trim().replace(/\/+$/, '');
@@ -3271,6 +3279,7 @@ function fetchModelData(s, onStep){
           .catch(function(e2){
             if (e2 && (e2.status === 456 || e2.status === 451)) { why.guard = true; why.status = e2.status; why.auth = false; }
             else if (e2 && e2.status === 401) why.auth = true;
+            else if (e2 && e2.serverMsg && !why.msg){ why.msg = String(e2.serverMsg).trim(); why.msgFrom = c.kind; }
             else if (e2 && e2.status) why.status = e2.status;
             else {
               why.blocked = true;
@@ -3492,10 +3501,17 @@ function renderModels(){
 
   if (modelErr){
     const msg = modelErr === 'auth'
-      ? '<b>这个站点的报价接口需要身份（匿名访问返回 401）。</b><br>' +
-        '解决办法：登录站点 → 个人设置 / 安全设置 → 生成一个「访问令牌」，' +
-        '填到该站点的「访问令牌」框里，再点刷新。<br>' +
-        '只有 API 密钥（sk-）的话，只能列出模型名，单价看不到。'
+      ? ('<b>站点拒了身份（401）。</b><br>' +
+        (modelErrMsg ? '站点原话：' + esc(modelErrMsg.length > 150 ? modelErrMsg.slice(0, 150) + '…' : modelErrMsg) + '<br>' : '') +
+        ((function(){
+          const mm = String(modelErrMsg || '');
+          const m = mm.match(/https?:\/\/[^\s，。；、）)\"'」]+/);
+          const openA = m ? '<a href="' + esc(safeUrl(m[0]) || m[0]) + '" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:underline">打开这个页面</a>' : '';
+          return /\/keys|\bkey\b|密钥|更换/i.test(mm)
+            ? '这站的 Key 可能统一换过了：去取一份新的贴到「API 密钥」里再刷新。' + openA + '<br>'
+            : '这站报价要登录：填「访问令牌」能看报价，只填 sk 密钥就只出模型名、单价留空。<br>';
+        })()) +
+        '两条路都填不上的话，模型名也读不到——站点把 /v1/models 一起锁了。')
       : modelErr === 'proxytimeout'
         ? '<b>站点没开跨域，代理想替你取价单，但它十几秒都没回话。</b><br>' +
           '多半是代理地址在你现在这个网络下连不上。到「设置 → 余额代理」点「测一下」：不通就换个代理地址（*.pages.dev 一般能通，绑定自定义域名更稳）。<br>' +
@@ -3505,7 +3521,7 @@ function renderModels(){
       : modelErr === 'blocked'
         ? '浏览器没能连上站点接口（跨域被拦、超时或网络不通）。<br>点下面「刷新」再试一次。'
         : '没读到这个站点的报价。<br>它可能不是 new-api / one-api 系，或者接口路径不一样。<br>点下面「刷新」重试。';
-    body.innerHTML = msg ? '<div class="mmsg">' + msg + '</div>' : '';
+    body.innerHTML = msg ? '<div class="mmsg" style="text-align:left;line-height:1.7">' + msg + '</div>' : '';
     body.style.display = msg ? '' : 'none';   // 护栏拦截：上面那条已经说清楚了，别留一块空白
     return;
   }
@@ -3671,6 +3687,8 @@ function loadModels(s, showLoading){
   const seq = ++modelSeq;
   modelLoading = true;
   modelErr = '';
+  modelErrMsg = '';
+  modelErrFrom = '';
   modelProgress = '';
   if (showLoading) renderModels();
   fetchModelData(s, function(step, total){
@@ -3697,6 +3715,8 @@ function loadModels(s, showLoading){
       });
     } else if (!modelItems.length){
       modelErr = (res && res.err) || 'no-source';
+      modelErrMsg = (res && res.msg) || '';
+      modelErrFrom = (res && res.msgFrom) || '';
       modelGuardStatus = (res && res.status) || 0;
       modelAt = 0;
     }
@@ -3708,7 +3728,7 @@ document.getElementById('mClose').onclick = function(){ maskModels.classList.rem
 document.getElementById('mRefresh').onclick = function(){
   const s = sites.find(function(x){ return x.id === modelSiteId; });
   if (!s) return;
-  modelItems = []; modelAt = 0; modelPriced = false;
+  modelItems = []; modelAt = 0; modelPriced = false; modelErrMsg = ''; modelErrFrom = '';
   document.getElementById('mBody').innerHTML = '<div class="mmsg">正在读取…</div>';
   loadModels(s, true);
   toast('正在重新读取');
