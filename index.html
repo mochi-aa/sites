@@ -781,11 +781,13 @@ border:1px solid rgba(255,255,255,.92);
   border-bottom:1px solid var(--line);
 }
 .ck-row:last-child{border-bottom:none}
-.ck-n{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ck-s{flex:none;max-width:62%;text-align:right;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 站名在上、结果在下：原因能用满整行，不再被右侧按钮挤成省略号 */
+.ck-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ck-n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-s{font-size:11.5px;color:var(--muted);white-space:normal;word-break:break-word;line-height:1.35}
 .ck-s.ok{color:var(--on)}
 .ck-s.alr{color:var(--muted)}
-.ck-s.warn{color:var(--accent)}
+.ck-s.warn{color:var(--accent);font-weight:600}
 .ck-s.bad{color:var(--danger)}
 /* 行尾的「去签到 / 建令牌」：一颗贴合内容的小胶囊，不做成裸文字也不铺满整行 */
 .ck-go{
@@ -798,23 +800,31 @@ border:1px solid rgba(255,255,255,.92);
   transition:transform .12s var(--ease),box-shadow .12s var(--ease);
 }
 .ck-go:active{transform:scale(.96)}
-/* 次一级动作（建令牌）用浅底描边，免得一行里两颗一样抢眼 */
+/* 次一级动作（建令牌）走描边：用同一支强调色的线，浅底皮肤上也看得见 */
 .ck-go.ghost{
-  background:var(--chip);color:var(--text);
-  box-shadow:none;border:var(--border);font-weight:700;
+  background:transparent;color:var(--accent);
+  box-shadow:none;border:1px solid currentColor;font-weight:700;
 }
 .ck-go::after{content:"↗";font-size:10px;opacity:.85}
-/* 印刷皮肤的语汇是直角版块：按钮跟着走方形，不带柔和投影 */
+/* 印刷皮肤：直角版块 + 深色细线 + 粉墨实色，带一点印刷位移；列表也跟着走直角 */
+[data-skin="riso"] .ck-list{border-radius:0;border:1px solid rgba(37,99,235,.55)}
 [data-skin="riso"] .ck-go{
-  border-radius:0;box-shadow:none;
-  letter-spacing:.02em;padding:4px 9px;
+  border-radius:0;letter-spacing:.02em;padding:3px 9px;
+  background:var(--accent);color:var(--accent-ink);
+  border:1px solid rgba(26,26,26,.85);
+  box-shadow:2px 2px 0 rgba(37,99,235,.45);
+  font-weight:700;
 }
-[data-skin="riso"] .ck-go.ghost{border-radius:0}
-.ck-row.has-act .ck-s{max-width:44%}
-.ck-row .ck-s.bad{white-space:normal;overflow:visible;text-overflow:clip}
-/* 权限类原因经常带英文串，别用省略号吃掉后半句 */
-.ck-row.has-act .ck-s.warn{white-space:normal;overflow:visible;text-overflow:clip}
+[data-skin="riso"] .ck-go:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(37,99,235,.45)}
+[data-skin="riso"] .ck-go.ghost{
+  background:var(--surface);color:var(--text);
+  border:1px solid rgba(37,99,235,.55);
+  box-shadow:2px 2px 0 rgba(37,99,235,.22);
+}
 .ck-row.running .ck-s{color:var(--accent)}
+/* 汇总行：每段整体不拆，分隔点跟着前一段走，别掉到行首 */
+.ck-sum .ck-pt{white-space:nowrap}
+.ck-sum .ck-dot{margin:0 3px;opacity:.55}
 
 /* 悬浮按钮（新增）：固定右下，与左下的一键签到齐平 */
 .fab{
@@ -1702,7 +1712,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28zd';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28ze';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4574,10 +4584,12 @@ function runCheckinAll(){
     const row = document.createElement('div');
     row.className = 'ck-row';
     row.setAttribute('data-ck', s.id);
+    const main = document.createElement('div'); main.className = 'ck-main';
     const n = document.createElement('span'); n.className = 'ck-n'; n.textContent = s.name;
     const t = document.createElement('span'); t.className = 'ck-s alr';
     t.textContent = isChecked(s) ? '今日已签到' : (s.accessToken ? '排队中' : CK_LABEL.notoken);
-    row.appendChild(n); row.appendChild(t);
+    main.appendChild(n); main.appendChild(t);
+    row.appendChild(main);
     listEl.appendChild(row);
   });
   const todo = list.filter(function(s){ return !isChecked(s) && String(s.accessToken || '').trim(); });
@@ -4657,9 +4669,11 @@ function runCheckinAll(){
     if (cnt.notoken) parts.push('没填令牌 ' + cnt.notoken);
     if (cnt.off) parts.push('没开签到 ' + cnt.off + '（已改为不用签到）');
     if (cnt.noep) parts.push('没有签到接口 ' + cnt.noep);
-    let txt = parts.length ? parts.join(' · ') : '没有可签到的站点';
-    if ((cnt.tok || cnt.notoken) && !cnt.bad) txt += '｜点行尾「建令牌」补上就能自动签';
-    sumEl.textContent = txt;
+    if (!parts.length) parts.push('没有可签到的站点');
+    if ((cnt.tok || cnt.notoken) && !cnt.bad) parts.push('点行尾「建令牌」补上就能自动签');
+    sumEl.innerHTML = parts.map(function(t){
+      return '<span class="ck-pt">' + esc(t) + '</span>';
+    }).join('<span class="ck-dot">·</span>');
     render();
     if (cnt.bad && !cnt.ok && !cnt.alr) toast('有 ' + cnt.bad + ' 个没签上，原因见列表');
     else if (cnt.ok) toast('签到成功 ' + cnt.ok + ' 个');
