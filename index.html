@@ -1684,7 +1684,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28za';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28zb';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4507,7 +4507,8 @@ function ckActOf(s, state){
     return { href: origin + '/console/token', label: '建令牌' };
   }
   if (state === 'fail' || state === 'net'){
-    return { href: safeUrl(s.homeUrl) || origin, label: '打开站点' };
+    // 自动签不上时，直接把人送到这站的签到页，手动点一次
+    return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到' };
   }
   return null;
 }
@@ -4654,10 +4655,11 @@ document.getElementById('btnCheckinAll').onclick = function(){
     toast(sites.some(function(s){ return s.kind === 'checkin'; }) ? '今天的签到都完成了' : '没有需要签到的站点');
     return;
   }
-  // 每次打开都回到「选方式」的样子，别停在上次的结果页
-  document.getElementById('ckModes').style.display = '';
-  document.getElementById('ckRun').style.display = 'none';
+  // 不再让人选方式：点了就直接自动签到，结果页里失败的站给「去签到」兜底
+  document.getElementById('ckModes').style.display = 'none';
+  document.getElementById('ckRun').style.display = '';
   maskCheckin.classList.add('show');
+  runCheckinAll();
 };
 document.getElementById('checkinClose').onclick = function(){ maskCheckin.classList.remove('show'); };
 document.getElementById('modeAuto').onclick = function(){ runCheckinAll(); };
