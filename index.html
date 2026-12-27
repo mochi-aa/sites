@@ -1473,6 +1473,7 @@ border:1px solid rgba(255,255,255,.92);
       <div class="mhead-main">
         <h2 id="mName">站点</h2><span class="mratio" id="mRatio"></span>
         <div class="msub" id="mSub"></div>
+        <div class="dwhy" id="mWhy" hidden></div>
       </div>
       <button class="detail-close" id="mClose" aria-label="关闭">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -1674,7 +1675,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-28y';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-28z';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -3174,19 +3175,23 @@ function parseRatioConfig(j){
   return parsePricing({ data: arr, group_ratio: d.group_ratio || d.group_ratio_config });
 }
 
+let modelGuardStatus = 0;
+function siteStatusOf(){ return modelGuardStatus; }
 function fetchModelData(s, onStep){
   const list = modelCandidates(s);
   let i = 0;
   const deadline = Date.now() + 26000;   // 整轮最多等 26 秒，到点就收手给结论
-  const why = { auth: false, blocked: false, status: 0, proxyTimeout: false };
+  const why = { auth: false, blocked: false, guard: false, status: 0, proxyTimeout: false };
   let proxyTries = 0;                 // 一轮里代理最多试几次（每个地址都值得带着令牌试一遍）
   function next(){
     if (i >= list.length || Date.now() > deadline) {
       return Promise.resolve({
         items: [],
         err: why.proxyTimeout ? 'proxytimeout'
+          : why.guard ? 'guard'
           : why.auth ? 'auth'
-          : (why.blocked ? 'blocked' : 'no-source')
+          : (why.blocked ? 'blocked' : 'no-source'),
+        status: why.status || 0
       });
     }
     const c = list[i++];
@@ -3201,7 +3206,8 @@ function fetchModelData(s, onStep){
     }
     function fail(e){
       // 只有「带着身份还被拒」才算密钥问题；匿名 401 说明这站就是要令牌
-      if (e && e.status === 401) why.auth = true;
+      if (e && (e.status === 456 || e.status === 451)) { why.guard = true; why.status = e.status; why.auth = false; }
+      else if (e && e.status === 401) why.auth = true;
       else if (e && e.status) why.status = e.status;
       else why.blocked = true;   // TypeError（跨域被拦）、超时、断网
       // 站点其实公开了价单、只是没给跨域头（例如 api.jiuzhan.top）：
@@ -3218,7 +3224,8 @@ function fetchModelData(s, onStep){
         return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, uid: c.uid, timeout: 12000 })
           .then(ok)
           .catch(function(e2){
-            if (e2 && e2.status === 401) why.auth = true;
+            if (e2 && (e2.status === 456 || e2.status === 451)) { why.guard = true; why.status = e2.status; why.auth = false; }
+            else if (e2 && e2.status === 401) why.auth = true;
             else if (e2 && e2.status) why.status = e2.status;
             else {
               why.blocked = true;
@@ -3356,12 +3363,33 @@ function renderModels(){
   const nTok = total - nCall;
 
   const sub = document.getElementById('mSub');
+  const why = document.getElementById('mWhy');
+  if (why){
+    // 一条都没读到时，把原因写在原位（别再只留一句「没读到数据」）
+    const bad = !total && !!modelErr && !modelLoading;
+    why.hidden = !bad;
+    why.innerHTML = !bad ? '' : (modelErr === 'guard'
+      ? '<b>这个站只放国内网络，报价读不到</b>' +
+        '<span class="dwhy-m">面板走的是境外代理，被它用 456 拦掉了；价格去它自己的模型广场看。</span>' +
+        (function(){ const st = sites.find(function(x){ return x.id === modelSiteId; });
+          const u = st && siteOrigin(st.homeUrl);
+          return u ? '<span class="dwhy-m"><a href="' + esc(u + '/pricing') + '" target="_blank" rel="noopener">打开模型广场 ↗</a></span>' : ''; })()
+      : modelErr === 'blocked'
+      ? '<b>读不到报价：站点拦了面板的中转出口</b>' +
+        '<span class="dwhy-m">这个站只放国内网络，代理（境外出口）过去会被它挡掉。在它自己的模型广场里能看到价格。</span>' +
+        (function(){ const st = sites.find(function(x){ return x.id === modelSiteId; });
+          const u = st && siteOrigin(st.homeUrl);
+          return u ? '<span class="dwhy-m"><a href="' + esc(u + '/pricing') + '" target="_blank" rel="noopener">打开模型广场 ↗</a></span>' : ''; })()
+      : modelErr === 'auth'
+      ? '<b>该站点报价需登录</b><span class="dwhy-m">先填访问令牌，再点右下「刷新」。</span>'
+      : modelErr === 'proxytimeout'
+      ? '<b>代理没回话</b><span class="dwhy-m">到「设置 → 余额代理」点「测一下」，通不了就换个代理地址。</span>'
+      : '<b>没读到这个站的报价</b><span class="dwhy-m">它可能关了 /api/pricing，也可能只放特定网络。</span>');
+  }
   if (modelLoading && !total){
     sub.textContent = '正在读取模型与报价…' + (modelProgress ? '（' + modelProgress + '）' : '');
-  } else if (modelErr){
-    sub.textContent = modelErr === 'auth' ? '该站点报价需登录'
-      : modelErr === 'proxytimeout' ? '代理没回话'
-      : modelErr === 'blocked' ? '连不上站点接口' : '没读到数据';
+  } else if (modelErr && !total){
+    sub.textContent = '';
   } else if (total){
     sub.textContent = (modelPriced ? '共 ' + total + ' 条报价' : '共 ' + total + ' 个模型') +
       (modelAt ? ' · 更新 ' + shortDate(modelAt) : '');
@@ -3414,6 +3442,7 @@ function renderModels(){
   if (rateBox) rateBox.style.display = modelPriced ? '' : 'none';
 
   const body = document.getElementById('mBody');
+  body.style.display = '';
   const kw = modelKw.toLowerCase();
 
   if (modelErr){
@@ -3426,10 +3455,13 @@ function renderModels(){
         ? '<b>站点没开跨域，代理想替你取价单，但它十几秒都没回话。</b><br>' +
           '多半是代理地址在你现在这个网络下连不上。到「设置 → 余额代理」点「测一下」：不通就换个代理地址（*.pages.dev 一般能通，绑定自定义域名更稳）。<br>' +
           '顺带一提：不填代理时，只有站点自己开了跨域，价单才能直接读。'
-        : modelErr === 'blocked'
+        : modelErr === 'guard'
+        ? ''
+      : modelErr === 'blocked'
         ? '浏览器没能连上站点接口（跨域被拦、超时或网络不通）。<br>点下面「刷新」再试一次。'
         : '没读到这个站点的报价。<br>它可能不是 new-api / one-api 系，或者接口路径不一样。<br>点下面「刷新」重试。';
-    body.innerHTML = '<div class="mmsg">' + msg + '</div>';
+    body.innerHTML = msg ? '<div class="mmsg">' + msg + '</div>' : '';
+    body.style.display = msg ? '' : 'none';   // 护栏拦截：上面那条已经说清楚了，别留一块空白
     return;
   }
   if (!total){
@@ -3450,6 +3482,7 @@ function renderModels(){
   if (!modelPriced){
     const because = modelErr === 'auth' ? '价单接口要登录：这个站把模型广场设成「需登录」，请在卡片里填访问令牌和用户 ID，再点刷新。'
       : modelErr === 'proxytimeout' ? '价单接口跨域被拦，余额代理也没回话：到「设置 → 余额代理」点「测一下」。'
+      : modelErr === 'guard' ? '站点拦了境外出口（456），价单和余额都读不到。'
       : modelErr === 'blocked' ? '价单接口跨域被拦，而你没配余额代理：到「设置 → 余额代理」填一个（或给站点配代理域名）。'
       : '这个站点的价单接口没对外开放，面板只能读到模型名。';
     const parsed = vis.map(function(m){ return { m: m, np: namePriceOf(m.name) }; });
@@ -3619,6 +3652,7 @@ function loadModels(s, showLoading){
       });
     } else if (!modelItems.length){
       modelErr = (res && res.err) || 'no-source';
+      modelGuardStatus = (res && res.status) || 0;
       modelAt = 0;
     }
     renderModels();
