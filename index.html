@@ -1716,7 +1716,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29d';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29f';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4501,6 +4501,7 @@ const CK_LABEL = {
   noep:    '该站没有签到接口',
   notoken: '没填访问令牌（可手动去签到）',
   verify:  '需要人机验证',
+  weblogin:'需要网页登录，手动去签到',
   cond:    '今日未达签到条件',
   net:     '连不上站点',
   fail:    '签到失败'
@@ -4513,6 +4514,9 @@ function ckClassify(j, status){
     return { state: 'ok', raw: msg, msg: '签到成功', award: (isFinite(aw) && aw > 0) ? aw : 0 };
   }
   // 「签到有门槛」：要昨日调用满 N 次、或消耗够额度才给签，不是验证码
+  // 只认网页登录（session cookie）的站：访问令牌怎么填都签不上，别浪费时间补令牌
+  if (/登录状态已失效|请重新登录|请先登录|未登录|not logged|sign in to|login required|please log ?in/i.test(msg + ' ' + code))
+    return { state: 'weblogin', raw: msg, msg: CK_LABEL.weblogin };
   if (/未达?标|未满足|不满足|未达签到条件|条件不足|条件未满|调用满|调用次数不足|昨日[^\n]{0,6}调用|未达要求|还需|还差|集齐|complete \d+ (successful|valid)|successful (model )?calls|valid calls|requires? \d+|need(s)? \d+ (more )?|not eligible|threshold|not enough (calls|usage|quota)/i.test(msg + ' ' + code)) return { state: 'cond', raw: msg, msg: CK_LABEL.cond };
   if (/人机验证|安全验证|验证码|请先验证|需要验证|未通过[^\n]{0,8}验证|滑块|拖动|缺口|captcha|turnstile|cf-chl|challenge-platform|verification (required|failed)/i.test(msg + ' ' + code)) return { state: 'verify', raw: msg, msg: CK_LABEL.verify };
   if (/已经?签到|已签|already|checked[\s-]?in/i.test(msg)) return { state: 'already', raw: msg, msg: '今日已签到' };
@@ -4553,11 +4557,12 @@ function ckOnce(root, s, useProxy, timeout, path){
     const body = String((e && e.body) || '');
     let j = null;
     try { j = JSON.parse(body); } catch (_) {}
-    const c = ckClassify(j || {}, (e && e.status) || 0);
+    const st0 = (e && e.status) || 0;
+    const c = ckClassify(j || {}, st0);
+    c.status = st0;
     // 站点直接回挑战页（CF 盾 / Turnstile）而不是 JSON，同样算「要过一次验证」
     if (/turnstile|captcha|cf-chl|challenge-platform/i.test(body)) return { state: 'verify', raw: '', msg: CK_LABEL.verify };
     // 回的是普通网页（比如把签到页当接口打了）：说明这条路径不是接口，换下一条，别报「连不上」
-    const st0 = (e && e.status) || 0;
     if (/<html|<!doctype/i.test(body) && (st0 === 0 || st0 === 404 || (st0 >= 200 && st0 < 300)))
       return { state: 'noep', raw: '', msg: CK_LABEL.noep };
     return c;
@@ -4594,10 +4599,13 @@ function checkinSite(s){
     return ckOnce(root, s, false, 8000, path).then(function(c){
       // 这个域名/这个路径没这接口：先换域名，域名都试完再换下一个路径
       if (c.state === 'noep' || c.state === 'off' ||
-          (c.state === 'fail' && /未开启|未启用|未开放|没开|关闭|not enabled|not open|disabled/i.test(String(c.raw || '')))){
-        last = c; return step();                                    // 这条路径不算数，换下一个
+          (c.state === 'fail' && /未开启|未启用|未开放|没开|关闭|not enabled|not open|disabled/i.test(String(c.raw || '')))
+          || (c.state === 'fail' && (c.status === 404 || c.status === 405))){
+        last = c; return step();                                    // 这条路径不是接口，换下一条
       }
-      if (c.state === 'net' && hasProxy){                           // 跨域被拦：走代理再来一次
+      const sc = c.status || 0;
+      // 跨域、或被站点/Cloudflare 直接挡（403/405/429/5xx）：先走代理再试一次，排除是机房 IP 的问题
+      if ((c.state === 'net' || (c.state === 'fail' && (sc === 403 || sc === 405 || sc === 429 || sc >= 500))) && hasProxy){
         return ckOnce(root, s, true, 15000, path).then(function(c2){
           if (c2.state === 'noep' || c2.state === 'off') { last = c2; return step(); }
           return c2.state === 'net' ? step() : c2;
@@ -4626,7 +4634,7 @@ let ckRunning = false;
    —— 只有「真失败」才标红，别把「这站没开签到」也算成失败 */
 const CK_CLASS = {
   ok: 'ok', already: 'alr', notoken: 'alr', off: 'alr', noep: 'alr',
-  scope: 'warn', priv: 'warn', authTok: 'warn', uid: 'warn', verify: 'warn', cond: 'alr',
+  scope: 'warn', priv: 'warn', authTok: 'warn', uid: 'warn', verify: 'warn', cond: 'alr', weblogin: 'warn',
   net: 'bad', fail: 'bad'
 };
 /* 排序权重：越需要你动手的越靠前（0 最前） */
@@ -4634,6 +4642,7 @@ const CK_CLASS = {
 const CK_RANK = {
   verify: 1, fail: 1, net: 1,
   notoken: 2, scope: 2, priv: 2, authTok: 2, uid: 2,
+  weblogin: 1,
   cond: 3,
   off: 4, noep: 4,
   ok: 6, already: 6
@@ -4690,7 +4699,7 @@ function ckActOf(s, state){
     // 条件没达成的站，跳过去也签不上：只当「去看看条件」，不标已签到
     return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: false, note: 'cond' };
   }
-  if (state === 'verify' || state === 'fail' || state === 'net' || state === 'off'){
+  if (state === 'verify' || state === 'weblogin' || state === 'fail' || state === 'net' || state === 'off'){
     // 自动签不上时，直接把人送到这站的签到页，手动点一次
     // 手动去签到：点了就当今天签过了（回来不用再找这张卡），所以带 mark 标记
     return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: true };
@@ -4770,7 +4779,7 @@ function runCheckinAll(){
   });
   const todo = list.filter(function(s){ return !isChecked(s) && String(s.accessToken || '').trim(); });
   // 分开计数：成功 / 已签 / 没开签到 / 要补令牌 / 没填令牌 / 真失败
-  const cnt = { ok: 0, alr: list.filter(isChecked).length, off: 0, noep: 0, tok: 0, notoken: 0, verify: 0, cond: 0, bad: 0 };
+  const cnt = { ok: 0, alr: list.filter(isChecked).length, off: 0, noep: 0, tok: 0, notoken: 0, verify: 0, web: 0, cond: 0, bad: 0 };
   const badList = [];
   // 已签到的、没填令牌的先各就各位（带跳转按钮），跑批时不用再碰
   list.forEach(function(s){
@@ -4824,10 +4833,19 @@ function runCheckinAll(){
         else if (st === 'scope' || st === 'priv' || st === 'authTok' || st === 'uid') cnt.tok++;
         else if (st === 'notoken') cnt.notoken++;
         else if (st === 'verify') cnt.verify++;
+        else if (st === 'weblogin') cnt.web++;
         else if (st === 'cond') cnt.cond++;
         else cnt.bad++;
         if (st === 'net' || st === 'fail') badList.push(s.name + '：' + (r.msg || CK_LABEL.fail));
         let line = r.msg || CK_LABEL[st] || CK_LABEL.fail;
+        if (st === 'fail'){
+          const sc = r.status || 0;
+          if (sc === 403) line = '站点拒绝了这个请求（403）';
+          else if (sc === 405) line = '这站不接受自动签到（405）';
+          else if (sc === 429) line = '被站点限流了（429）';
+          else if (sc === 520 || sc === 521 || sc === 522 || sc === 523 || sc === 524 || sc === 530) line = '站点打不开（' + sc + '）';
+          else if (sc >= 500) line = '站点出错（' + sc + '）';
+        }
         if (st === 'cond'){                                  // 条件类：把「还差几次/多少钱」一并写出来
           const note = condNote(r.raw);
           line = CK_LABEL.cond + (note ? ' · ' + note : '');
@@ -4873,6 +4891,7 @@ function ckSumPaint(){
     // 汇总也按同样的优先级排：能签的 → 令牌 → 条件 → 没开签到 → 已完成
     if (cnt.bad) parts.push('失败 ' + cnt.bad);
     if (cnt.verify) parts.push('需要人机验证 ' + cnt.verify);
+    if (cnt.web) parts.push('需要网页登录 ' + cnt.web);
     if (cnt.tok) parts.push('要补令牌 ' + cnt.tok);
     if (cnt.notoken) parts.push('没填令牌 ' + cnt.notoken);
     if (cnt.cond) parts.push('未达签到条件 ' + cnt.cond);
