@@ -888,6 +888,10 @@ border:1px solid rgba(255,255,255,.92);
   z-index:50;
 }
 .mask.show{display:flex}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.modal-head h2{margin:0}
+.draft-clear{display:none;background:none;border:0;padding:0;font:inherit;font-size:12px;opacity:.55;text-decoration:underline;cursor:pointer}
+.draft-clear:active{opacity:.9}
 .modal{
   background:var(--bg);color:var(--text);
   border-radius:20px;
@@ -1480,7 +1484,10 @@ border:1px solid rgba(255,255,255,.92);
 <!-- 编辑站点 -->
 <div class="mask" id="maskEdit">
   <div class="modal">
-    <h2 id="modalTitle">新增站点</h2>
+    <div class="modal-head">
+      <h2 id="modalTitle">新增站点</h2>
+      <button type="button" class="draft-clear" id="btnDraftClear">清空草稿</button>
+    </div>
     <div class="field">
       <label>站点名称 *</label>
       <input id="fName" placeholder="例如：example" autocomplete="off">
@@ -1797,7 +1804,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29ab';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29ae';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4811,6 +4818,91 @@ document.getElementById('fKeyList').addEventListener('click', function(e){
   }
   row.remove();
 });
+
+/* ---------- 编辑站点草稿：边填边存，关掉/刷新也能带回来 ---------- */
+const DRAFT_KEY = 'sites_edit_draft_v1';
+let draftTimer = null;
+let draftOff = false;   // 刚点过「清空草稿」：在用户真的再输入之前，不许 ESC/防抖把旧内容写回去
+function collectEditForm(){
+  const kindEl = document.querySelector('#fKind input:checked');
+  return {
+    editingId: editingId || '',
+    name: document.getElementById('fName').value,
+    homeUrl: document.getElementById('fHome').value,
+    apiUrl: document.getElementById('fApiUrl').value,
+    keys: collectKeys(),
+    accessToken: document.getElementById('fToken').value,
+    uid: document.getElementById('fUid').value,
+    curRatio: document.getElementById('fCurRatio').value,
+    checkinUrl: document.getElementById('fCheckin').value,
+    monitorUrl: document.getElementById('fMonitor').value,
+    note: document.getElementById('fNote').value,
+    group: document.getElementById('fGroup').value,
+    groupNew: document.getElementById('fGroupNew').value,
+    kind: kindEl ? kindEl.value : 'checkin'
+  };
+}
+function draftIsEmpty(d){
+  return !d || (!String(d.name || '').trim() && !String(d.homeUrl || '').trim() &&
+    !(d.keys || []).some(function(k){ return k && String(k.key || '').trim(); }) &&
+    !String(d.accessToken || '').trim());
+}
+function draftMatchesSite(d){
+  if (!d || !d.editingId) return false;
+  const s = sites.find(function(x){ return x.id === d.editingId; });
+  if (!s) return false;
+  const same = function(a, b){ return String(a == null ? '' : a) === String(b == null ? '' : b); };
+  return same(d.name, s.name) && same(d.homeUrl, s.homeUrl) && same(d.apiUrl, s.apiUrl) &&
+    same(d.accessToken, s.accessToken) && same(d.uid, s.uid) && same(d.curRatio, s.curRatio) &&
+    same(d.checkinUrl, s.checkinUrl) && same(d.monitorUrl, s.monitorUrl) && same(d.note, s.note) &&
+    same(d.kind, s.kind) && same(d.group, s.group) &&
+    JSON.stringify((d.keys || []).filter(function(k){ return k.key; })) ===
+    JSON.stringify((s.apiKeys || []).filter(function(k){ return k && k.key; }).map(function(k){ return { note: k.note || '', key: k.key }; }));
+}
+function saveDraft(){
+  if (draftOff) return;
+  try {
+    const d = collectEditForm();
+    if (draftIsEmpty(d) || draftMatchesSite(d)){ localStorage.removeItem(DRAFT_KEY); return; }
+    d.savedAt = Date.now();
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 400); }
+function readDraft(){ try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { return null; } }
+function clearDraft(){
+  draftOff = true;
+  clearTimeout(draftTimer);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  const b = document.getElementById('btnDraftClear');
+  if (b) b.style.display = 'none';
+}
+function draftBtn(show){
+  const b = document.getElementById('btnDraftClear');
+  if (b) b.style.display = show ? 'inline' : 'none';
+}
+/* 把草稿填回弹窗表单 */
+function applyDraft(d){
+  if (!d) return;
+  document.getElementById('fName').value = d.name || '';
+  document.getElementById('fHome').value = d.homeUrl || '';
+  document.getElementById('fApiUrl').value = d.apiUrl || '';
+  renderKeyList((d.keys && d.keys.length) ? d.keys : [{ key:'', note:'' }]);
+  document.getElementById('fCheckin').value = d.checkinUrl || '';
+  document.getElementById('fMonitor').value = d.monitorUrl || '';
+  document.getElementById('fToken').value = d.accessToken || '';
+  document.getElementById('fUid').value = d.uid || '';
+  document.getElementById('fCurRatio').value = d.curRatio || '';
+  document.getElementById('fNote').value = d.note || '';
+  setKind(d.kind || 'checkin');
+  const sel = document.getElementById('fGroup');
+  const g = String(d.group || '');
+  sel.value = (g && allGroups().indexOf(g) >= 0) ? g : '';
+  const newInp = document.getElementById('fGroupNew');
+  newInp.value = '';
+  newInp.style.display = 'none';
+}
+
 function openModal(s){
   editingId = s ? s.id : null;
   document.getElementById('modalTitle').textContent = s ? '编辑站点' : '新增站点';
@@ -4836,6 +4928,17 @@ function openModal(s){
   newInp.value = '';
   newInp.style.display = 'none';
   document.getElementById('fGroupTip').textContent = '选「无分组」就只出现在「全部」里。';
+  // 有没填完的草稿就带回来（只带同一目标：新建带新建，编辑带同一个站）
+  draftOff = false;
+  const d = readDraft();
+  const sameTarget = d && ((s && d.editingId === s.id) || (!s && !d.editingId));
+  if (sameTarget && !draftIsEmpty(d)){
+    applyDraft(d);
+    draftBtn(true);
+    toast('已恢复上次没填完的内容');
+  } else {
+    draftBtn(false);
+  }
   maskEdit.classList.add('show');
   if (!s) guardAutoFilledKeys();
 }
@@ -4857,7 +4960,18 @@ function guardAutoFilledKeys(){
   setTimeout(function(){ clearInterval(timer); }, 3000);
 }
 document.getElementById('btnAdd').onclick = function(){ openModal(null); };
-document.getElementById('btnCancel').onclick = function(){ maskEdit.classList.remove('show'); };
+document.getElementById('btnCancel').onclick = function(){
+  // 点「取消」就是不要了：丢掉草稿，下次打开是干净的空白表单
+  clearDraft();
+  maskEdit.classList.remove('show');
+};
+document.getElementById('btnDraftClear').onclick = function(){
+  clearDraft();
+  applyDraft({});          // 表单一起清空，看着就是「从头填」
+};
+// 边填边存：编辑弹窗内的任何输入都触发（含动态加的密钥行）
+maskEdit.addEventListener('input', function(){ draftOff = false; saveDraftSoon(); }, true);
+maskEdit.addEventListener('change', function(){ draftOff = false; saveDraftSoon(); }, true);
 document.getElementById('fKind').addEventListener('change', function(e){
   if (e.target.name === 'kind') setKind(e.target.value);
 });
@@ -4924,6 +5038,7 @@ document.getElementById('btnSave').onclick = function(){
   // 改了令牌 / 用户 ID，旧余额就不能信了，清掉重读
   const changedId = editingId;
   if (changedId){ delete balCache[changedId]; writeBalCache(); }
+  clearDraft();
   maskEdit.classList.remove('show');
   render();
 };
@@ -5980,12 +6095,18 @@ document.getElementById('skinPicker').addEventListener('click', function(e){
 ALL_MASKS.forEach(function(m){
   m.addEventListener('click', function(e){
     if (e.target !== m) return;
+    // 编辑站点这种填一半的弹窗，点外面不关也不提示，免得手一抖全没了
+    if (m.id === 'maskEdit') return;
     m.classList.remove('show');
   });
 });
 document.addEventListener('keydown', function(e){
   if (e.key === 'Escape') {
-    ALL_MASKS.forEach(function(m){ m.classList.remove('show'); });
+    ALL_MASKS.forEach(function(m){
+      if (m.id !== 'maskEdit'){ m.classList.remove('show'); return; }
+      if (m.classList.contains('show')) saveDraft();   // 编辑弹窗：先落草稿再关
+      m.classList.remove('show');
+    });
     if (managing) exitManage();
   }
 });
