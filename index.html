@@ -1202,6 +1202,10 @@ a.mini-btn{display:inline-flex;align-items:center;justify-content:center;text-de
 #maskUpdate .modal{max-width:340px}
 .upd-modal .modal-actions button{width:100%}
 #maskGuide{z-index:65}   /* 从设置里点开时压在设置上面 */
+/* 说明弹窗别顶满屏，上下留出能把弹窗点掉的地方；正文在弹窗里自己滚 */
+.guide-modal{max-height:76vh;display:flex;flex-direction:column;padding-bottom:12px}
+.guide-modal .guide-body{overflow-y:auto;flex:1 1 auto;min-height:0;-webkit-overflow-scrolling:touch}
+.guide-modal .modal-actions{margin-top:12px;flex:0 0 auto}
 /* ===== 使用说明（面板内网页版，可选中可复制） ===== */
 .guide-body{font-size:13px;line-height:1.68;color:var(--text);-webkit-user-select:text;user-select:text}
 .guide-body h4{font-size:13.5px;font-weight:800;margin:16px 0 7px;letter-spacing:.01em}
@@ -1995,12 +1999,12 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29ap';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29aq';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
 // 哪一版需要在设置上点红点提醒：只有这个版本号会点，其他版本一律静默（她说了有需要才提示）
-const DOT_BUILD = '2026-12-29ap';
+const DOT_BUILD = '';   // 这一版只修说明弹窗高度，不点红点
 
 let sites = loadSites();
 let groups = loadGroups();          // 用户新建的分组名（不含默认）
@@ -6435,6 +6439,8 @@ document.getElementById('openGuide').onclick = function(){
 };
 document.getElementById('guideOk').onclick = function(){ maskGuide.classList.remove('show'); };
 maskGuide.addEventListener('click', function(e){
+  // 点到弹窗外的空白就关掉，留出的那圈就是用来退出的
+  if (e.target === maskGuide) { maskGuide.classList.remove('show'); return; }
   const b = e.target.closest('.guide-copy');
   if (!b) return;
   e.preventDefault(); e.stopPropagation();
