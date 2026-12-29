@@ -790,6 +790,16 @@ border:1px solid rgba(255,255,255,.92);
 .ck-s.warn{color:var(--accent);font-weight:600}
 .ck-s.bad{color:var(--danger)}
 /* 行尾的「去签到 / 建令牌」：一颗贴合内容的小胶囊，不做成裸文字也不铺满整行 */
+.mg{font-size:10px;color:var(--ink3,#8a8a8a);font-weight:400;margin-left:5px}
+.mmon{font-size:11px;line-height:1.5;color:var(--ink3,#8a8a8a);margin-top:3px;font-variant-numeric:tabular-nums}
+.mmon i{font-style:normal;margin-right:0}
+.mmon .g{color:#3f9a63}.mmon .w{color:#b3831f}.mmon .b{color:#b4453f}.mmon .u{color:#8a8a8a}
+.mnote{font-size:11px;color:var(--ink3,#8a8a8a);margin:2px 0 8px;line-height:1.5}
+.mprobe{flex:0 0 auto;margin-left:8px;font:inherit;font-size:11px;line-height:1;padding:5px 8px;border-radius:999px;
+  border:1px solid var(--line,rgba(0,0,0,.14));background:transparent;color:var(--ink2,#777);cursor:pointer}
+.mprobe.on{color:#3f9a63;border-color:rgba(63,154,99,.45)}
+.mprobe.bad{color:#b4453f;border-color:rgba(180,69,63,.4)}
+.mprobe.run{opacity:.55;pointer-events:none}
 .ck-go{
   flex:none;display:inline-flex;align-items:center;justify-content:center;
   padding:5px 12px;border-radius:999px;border:none;text-align:center;
@@ -860,6 +870,16 @@ border:1px solid rgba(255,255,255,.92);
   box-shadow:0 20px 50px -20px rgba(0,0,0,.5);
 }
 .modal h2{font-size:16px;margin-bottom:14px;font-weight:800}
+
+/* 印刷皮肤：弹窗做成一张压印的纸，直角、硬边、没有柔和投影 */
+[data-skin="riso"] .modal{
+  border-radius:0;
+  background:#fffbf0;
+  border:1px solid var(--ink-blue);
+  box-shadow:5px 5px 0 rgba(255,107,157,.55);
+}
+[data-skin="riso"] .modal-actions button{border-radius:0;box-shadow:none}
+[data-skin="riso"] .modal-actions button:active{transform:translate(1px,1px);box-shadow:none}
 
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
@@ -1117,6 +1137,13 @@ border:1px solid rgba(255,255,255,.92);
 #maskConfirm .modal-actions{margin-top:12px;gap:8px}
 #maskConfirm .modal-actions button{min-height:38px;padding:9px 10px;font-size:13px}
 .btn-ghost{background:var(--surface);border:var(--border);color:var(--text);box-shadow:var(--shadow)}
+.upd-body{font-size:13px;line-height:1.65;color:var(--text)}
+.upd-v{font-size:11px;color:var(--ink3,#8a8a8a);margin:-2px 0 8px}
+.upd-h{font-weight:600;margin:10px 0 4px;font-size:13px}
+.upd-body p{margin:0 0 6px}
+.upd-body b{font-weight:600}
+.upd-body code{font-size:11.5px;padding:1px 5px;border-radius:5px;background:var(--surface);border:var(--border)}
+.upd-tip{font-size:11.5px;color:var(--ink3,#8a8a8a)}
 .btn-main{background:var(--accent);color:var(--accent-ink)}
 
 /* ===== 查看模型（报价卡片） =====
@@ -1298,6 +1325,12 @@ border:1px solid rgba(255,255,255,.92);
 [data-skin="foil"] .fab{
   background:var(--foil-silver-grad);color:#16151c;
 }
+/* 镭射皮肤：主按钮走同一套镭射银，别再用平灰 */
+[data-skin="foil"] .btn-main{
+  background:var(--foil-silver-grad);color:#16151c;border:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 24px -16px rgba(0,0,0,.95);
+}
+[data-skin="foil"] .btn-main:active{filter:brightness(.93)}
 
 /* 提示 */
 .toast{
@@ -1457,6 +1490,11 @@ border:1px solid rgba(255,255,255,.92);
       <input id="fCheckin" placeholder="留空自动补全，优先 /profile" inputmode="url" autocomplete="off">
     </div>
     <div class="field">
+      <label>监控页地址（选填）</label>
+      <input id="fMonitor" placeholder="留空自动找 status.域名；有站方监控页就填" inputmode="url" autocomplete="off">
+      <div class="tip">常见形状都能读：status.域名 的观测站、/model-status、/Monitoring2 的监控页；填了就在「查看模型」里显示成功率、首字、响应。</div>
+    </div>
+    <div class="field">
       <label>访问令牌（读余额要填，报价也用它）</label>
       <input id="fToken" placeholder="个人设置 · 安全设置里生成" autocomplete="off" spellcheck="false">
       <div class="tip">不填就不显示余额；这里要的是「访问令牌」，不是 sk- 开头的 API 密钥。</div>
@@ -1538,6 +1576,7 @@ border:1px solid rgba(255,255,255,.92);
         <span class="mrate-u">元</span>
         <span class="mrate-tip" id="mRateTip">站点</span>
       </div>
+      <button class="mini-btn" id="mProbeAll" type="button">测速全部</button>
       <button class="mini-btn" id="mRefresh" type="button">刷新</button>
     </div>
   </div>
@@ -1576,6 +1615,23 @@ border:1px solid rgba(255,255,255,.92);
     </div>
     <div class="modal-actions">
       <button class="btn-ghost" id="checkinClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 版本更新说明：版本变了之后第一次打开弹一次 -->
+<div class="mask" id="maskUpdate">
+  <div class="modal">
+    <h2>更新说明</h2>
+    <div class="upd-body">
+      <div class="upd-v" id="updV">版本 <span></span></div>
+      <div class="upd-h">新增模型监控</div>
+      <p>查看模型里，每个模型下面多了一行：这个站自己的成功率、首字时间、响应时间。模型有多个渠道的，会并成一条，写「最快 ~ 最慢」，名字后面 ×N 是几个渠道。弹窗顶上「监控：域名 · 近 3 小时」那行，是数据来源和统计时间。</p>
+      <p>要用就在编辑站点里填「监控页地址」，像 <code>status.xxx.com</code>、<code>api.xxx.com/monitor</code> 这种。不填也行，面板会自己去试几个常见接口。</p>
+      <p>只读站方公开的数据，不动你的站点。没有监控页的站不显示这一行，「测」照样能现场测一下通不通。</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-main" id="updOk">知道了</button>
     </div>
   </div>
 </div>
@@ -1716,7 +1772,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29f';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-30z';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -1810,6 +1866,7 @@ function normalizeSite(s){
     group: (s.group && s.group !== '默认') ? s.group : '',
     note: s.note || '',
     created: s.created || today(),
+    monitorUrl: s.monitorUrl || '',
     lastCheckin: s.lastCheckin || ''
   };
 }
@@ -3555,7 +3612,7 @@ function renderModels(){
       : '这个站点的价单接口没对外开放，面板只能读到模型名。';
     const parsed = vis.map(function(m){ return { m: m, np: namePriceOf(m.name) }; });
     const nP = parsed.filter(function(x){ return !!x.np; }).length;
-    body.innerHTML = '<div class="mnotice">' +
+    body.innerHTML = monitorNoteHTML() + '<div class="mnotice">' +
       (nP ? '站点把价单锁了，面板读不到官方单价；带价格的 ' + nP + ' 条是从模型名里的标注解析出来的，名字里没写价的只显示名字。'
           : '读不到单价，下面只有模型名。' + esc(because)) + '</div>' +
       parsed.map(function(x){
@@ -3563,7 +3620,7 @@ function renderModels(){
         const price = x.np
           ? '<div class="mprice np">' + (modelSym || '¥') + money(x.np.v) + '<span class="u">/ ' + esc(x.np.unit) + '</span></div>'
           : '';
-        return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div>' + price + '</div>';
+        return '<div class="mrow"><div class="mname">' + esc(m.name) + monitorBadgeHTML(m.name) + monitorLineHTML(m.name) + '</div>' + price + probeRowHTML(m.name) + '</div>';
       }).join('');
     return;
   }
@@ -3572,15 +3629,319 @@ function renderModels(){
   if (modelFilter !== 'token') secs.push({ t: '按次计费', arr: vis.filter(function(m){ return m.qt === 1; }) });
   if (modelFilter !== 'call')  secs.push({ t: '按量计费', arr: vis.filter(function(m){ return m.qt !== 1; }) });
 
-  body.innerHTML = secs.map(function(g){
+  body.innerHTML = monitorNoteHTML() + (secs.map(function(g){
     if (!g.arr.length) return '';
     return '<div class="msec"><span>' + g.t + '</span><b>' + g.arr.length + '</b></div>' +
       g.arr.map(function(m){
-        return '<div class="mrow"><div class="mname">' + esc(m.name) + '</div>' + modelPriceHTML(m) + '</div>';
+        return '<div class="mrow"><div class="mname">' + esc(m.name) + monitorBadgeHTML(m.name) + monitorLineHTML(m.name) + '</div>' + modelPriceHTML(m) + probeRowHTML(m.name) + '</div>';
       }).join('');
-  }).join('') || '<div class="mmsg">没有匹配的模型</div>';
+  }).join('') || '<div class="mmsg">没有匹配的模型</div>');
 }
 
+/* 模型测速：拿站点自己的 sk 密钥真发一次最小的 chat 请求，看这模型通不通、多快。
+   每次测会消耗一点点额度，所以默认只在你点的时候跑。 */
+/* 站方监控（成功率/首字/响应）：已经见过四种站，接口路径和字段完全不一样，
+   所以靠「挨个试接口 + 认字段」兼容，不写死某一家。
+   ① status.dragonrajai.online/api/status?window=180   models[]：rate / latency(秒) / avg_time(秒)
+   ② nodexapi.it.com/api/model-status                  data.rankings{分组:[successRate, firstTokenLatency10m(ms), latency(ms)]}
+   ③ api.jumengai.net/model-status/api/snapshot        cards[]：metrics.availability / first.p50(秒) / response.p50(秒)
+   ④ api.jiuzhan.top/Monitoring2/api/models?page=…     models[]：success_rate / avg_frt_ms(ms) / avg_seconds(秒)
+   另外 new-api 原生的 /api/models/status 要登录，有访问令牌时也试一次 */
+let monitorMap = {};      // 归一化模型名 -> {rate, firstMin/Max, respMin/Max, groups}
+let monitorSrc = '';      // 数据来自哪个接口
+let monitorWin = 180;
+let monitorTryId = '';
+let monitorBusy = false;
+const MON_NONE_KEY = 'sites_monitor_none_v1';   // 探过没监控页的站，别再每次开弹窗都白跑一趟
+function readMonNone(){ try { return JSON.parse(localStorage.getItem(MON_NONE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function markMonNone(id, none){ try { const m = readMonNone(); if (none) m[id] = Date.now(); else delete m[id]; localStorage.setItem(MON_NONE_KEY, JSON.stringify(m)); } catch (e) {} }
+/* 监控页里的模型名常带分组、价格、渠道标记：
+   [叶胜]gemini-3.8-flash / [初桃P](0.03/次)gemini-3.8-flash / 企业-gemini-3.8-flash
+   这里只留模型本体，匹配时再允许「前缀带分组」的写法 */
+function normModelName(n){
+  return String(n || '').toLowerCase()
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, '')
+    .replace(/^.*\//, '')
+    .trim();
+}
+function monitorOf(name){
+  const k = normModelName(name);
+  if (!k) return null;
+  const hit = monitorMap[k];
+  if (hit) return hit;
+  // 名字对不上时退一步：监控页那边多打了渠道前缀（企业-gemini-…、Express-gemini-…）
+  const keys = Object.keys(monitorMap);
+  for (let i = 0; i < keys.length; i++){
+    if (keys[i].endsWith('-' + k) || k.endsWith('-' + keys[i])) return monitorMap[keys[i]];
+  }
+  return null;
+}
+function secsOf(v){
+  const n = Number(v);
+  if (!isFinite(n) || n < 0) return '';
+  if (n >= 1) return n.toFixed(1) + 's';
+  return Math.round(n * 1000) + 'ms';
+}
+/* 认字段：返回 [{name, rate, first, resp, weight, state}]，first/resp 统一成秒 */
+function parseMonitor(j){
+  if (!j || typeof j !== 'object') return null;
+  // ④ 酒栈类：models[] + model_name / success_rate / avg_frt_ms / avg_seconds
+  if (Array.isArray(j.models) && j.models.length){
+    const f = j.models[0] || {};
+    if ('model_name' in f || 'success_rate' in f){
+      return j.models.map(function(m){
+        return { name: m.model_name || m.name, rate: Number(m.success_rate),
+          first: Number(m.avg_frt_ms) / 1000, resp: Number(m.avg_seconds),
+          weight: 1, state: String(m.status || '') };
+      });
+    }
+    // ① Dragon 类：models[] + name / rate / latency / avg_time（本来就是秒）
+    if ('rate' in f || 'latency' in f){
+      return j.models.map(function(m){
+        return { name: m.name, rate: Number(m.rate),
+          first: Number(m.latency), resp: Number(m.avg_time),
+          weight: Number(m.recent) || 1, state: String(m.state || '') };
+      });
+    }
+    return null;
+  }
+  // ② NodeX 类：data.rankings{分组: [模型]}
+  const rk = j.data && j.data.rankings;
+  if (rk && typeof rk === 'object'){
+    const out = [];
+    const eat = function(list){
+      (Array.isArray(list) ? list : []).forEach(function(m){
+        // 有的是「分组」对象（里面还有 models 数组），再往里拆一层
+        if (Array.isArray(m && m.models)){
+          eat(m.models);
+          return;
+        }
+        if (!m || (!m.name && !m.id)) return;
+        out.push({ name: m.name || m.id, rate: Number(m.successRate),
+          first: Number(m.firstTokenLatency10m) / 1000, resp: Number(m.latency) / 1000,
+          weight: Number(m.calls) || 1, state: String(m.state || '') });
+      });
+    };
+    Object.keys(rk).forEach(function(g){ eat(rk[g]); });
+    return out.length ? out : null;
+  }
+  // ③ 聚梦类：cards[] + metrics
+  if (Array.isArray(j.cards) && j.cards.length){
+    return j.cards.map(function(c){
+      const mt = c.metrics || {};
+      return { name: c.name, rate: Number(mt.availability),
+        first: Number((mt.first || {}).p50), resp: Number((mt.response || {}).p50),
+        weight: Number(mt.calls) || 1, state: '' };
+    });
+  }
+  return null;
+}
+/* 归一化模型名 -> 汇总。同一个模型在监控里按分组拆多条，就按请求量加权成功率，
+   首字/响应记「最快 ~ 最慢」的范围，别只挑一条好看的说 */
+function foldMonitor(rows){
+  const acc = {};
+  rows.forEach(function(r){
+    const k = normModelName(r.name);
+    if (!k) return;
+    const a = acc[k] || (acc[k] = { w: 0, sum: 0, n: 0, first: [], resp: [] });
+    a.n++;
+    if (isFinite(r.rate)){ const w = r.weight > 0 ? r.weight : 1; a.w += w; a.sum += r.rate * w; }
+    if (isFinite(r.first) && r.first > 0) a.first.push(r.first);
+    if (isFinite(r.resp) && r.resp > 0) a.resp.push(r.resp);
+  });
+  const map = {};
+  const mn = function(v){ return v.length ? Math.min.apply(null, v) : NaN; };
+  const mx = function(v){ return v.length ? Math.max.apply(null, v) : NaN; };
+  Object.keys(acc).forEach(function(k){
+    const a = acc[k];
+    map[k] = { rate: a.w ? (a.sum / a.w) : NaN,
+      firstMin: mn(a.first), firstMax: mx(a.first),
+      respMin: mn(a.resp), respMax: mx(a.resp), groups: a.n };
+  });
+  return map;
+}
+function monEndpoints(origin, manual){
+  const out = [];
+  const push = function(u){ const v = String(u || '').replace(/\/+$/, ''); if (v && out.indexOf(v) < 0) out.push(v); };
+  const mu = String(manual || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\//i.test(mu)){
+    if (/\/api\/|\.json$/i.test(mu) || /snapshot|models|status/i.test(mu)) push(mu);   // 直接给的就是接口
+    else { push(mu + '/api/status?window=' + monitorWin); push(mu + '/api/snapshot'); push(mu + '/api/models'); }
+  }
+  if (origin){
+    push(origin + '/api/status?window=' + monitorWin);                                                          // Dragon
+    push(origin + '/api/model-status');                                                                         // NodeX
+    push(origin + '/model-status/api/snapshot');                                                                // 聚梦
+    push(origin + '/Monitoring2/api/models?page=1&limit=500&q=&group=default&family=all&billing=all');           // 酒栈
+    push(origin + '/api/models/status?page=1&limit=500');                                                        // new-api 原生（要登录）
+    // 观测站常挂在 status.主域 上（域名不一样，单独找一次）
+    try {
+      const host = new URL(origin).hostname.replace(/^www\./i, '');
+      const apex = host.split('.').slice(-2).join('.');
+      push('https://status.' + apex + '/api/status?window=' + monitorWin);
+    } catch (e) {}
+  }
+  return out;
+}
+function monitorBadgeHTML(name){
+  const mo = monitorOf(name);
+  if (!mo || !(mo.groups > 1)) return '';
+  return '<span class="mg" title="监控页里这个模型按分组拆成 ' + mo.groups + ' 条">×' + mo.groups + '</span>';
+}
+function monitorLineHTML(name){
+  const mo = monitorOf(name);
+  if (!mo) return '';
+  const r = mo.rate;
+  const cls = !isFinite(r) ? 'u' : r >= 99 ? 'g' : r >= 90 ? 'w' : 'b';
+  const parts = [];
+  parts.push('<i class="' + cls + '">● ' + (isFinite(r) ? r.toFixed(1) + '%' : '—') + '</i>');
+  if (isFinite(mo.firstMin)){
+    parts.push('首字 ' + (mo.firstMax > mo.firstMin * 1.6
+      ? secsOf(mo.firstMin) + ' ~ ' + secsOf(mo.firstMax)
+      : secsOf(mo.firstMin)));
+  }
+  if (mo.groups === 1 && isFinite(mo.respMin)){
+    parts.push('响应 ' + secsOf(mo.respMin));
+  }
+  return '<div class="mmon">' + parts.join(' · ') + '</div>';
+}
+function monSrcLabel(){
+  // 接口路径里的 query 又长又没用，只留「域名 + 一级路径」
+  let host = monitorSrc, path = '';
+  try {
+    const u = new URL('https://' + monitorSrc.replace(/^https?:\/\//i, ''));
+    host = u.hostname;
+    const seg = u.pathname.split('/').filter(Boolean);
+    if (seg.length) path = '/' + seg[0] + (seg.length > 1 ? '/…' : '');
+  } catch (e) {
+    const i = monitorSrc.indexOf('/');
+    if (i > 0){ host = monitorSrc.slice(0, i); path = monitorSrc.slice(i); }
+  }
+  const t = host + path;
+  return t.length > 30 ? t.slice(0, 29) + '…' : t;
+}
+function monitorNoteHTML(){
+  if (!monitorSrc) return '';
+  const n = Object.keys(monitorMap).length;
+  return '<div class="mnote">监控：' + esc(monSrcLabel()) + ' · 近 ' + (monitorWin / 60) + ' 小时' +
+    (n ? '' : '（没对上模型名）') + '</div>';
+}
+function loadMonitor(s, force){
+  if (!s || monitorBusy) return;
+  // 手填了监控页就一定去读；没填的站上次探过没有监控页就跳过，点「刷新」才重试
+  const manual = /^https?:\/\//i.test(String(s.monitorUrl || '').trim());
+  if (!manual && !force && readMonNone()[s.id] && Date.now() - readMonNone()[s.id] < 7 * 864e5){
+    return;
+  }
+  const origin = siteOrigin(s.homeUrl);
+  const cands = monEndpoints(origin, s.monitorUrl);
+  if (!cands.length) return;
+  if (monitorTryId !== s.id){ monitorMap = {}; monitorSrc = ''; }   // 换站了，先清掉上一家的数据
+  monitorTryId = s.id;
+  monitorBusy = true;
+  const gp = String(globalProxy || s.proxyUrl || '').trim().replace(/\/+$/, '');
+  const tok = String(s.accessToken || '').trim();
+  const uid = String(s.uid || '').trim();
+  let i = 0;
+  function next(){
+    if (i >= cands.length){
+      monitorBusy = false;
+      if (!monitorSrc) markMonNone(monitorTryId, true);   // 这站没监控页，记一笔
+      renderModels(); return;
+    }
+    const url = cands[i++];
+    const auth = tok ? { key: tok, uid: uid } : {};
+    const tryProxy = function(){
+      if (!gp) return next();
+      fetchOnce(Object.assign({ url: gp + '?u=' + encodeURIComponent(url), timeout: 15000 }, auth)).then(ok, next);
+    };
+    fetchOnce(Object.assign({ url: url, timeout: 12000 }, auth)).then(ok, function(err){
+      // 401/403：这个接口要登录，没有令牌就跳过；有令牌的话换代理再试一次
+      if (err && (err.status === 401 || err.status === 403) && !tok) return next();
+      tryProxy();
+    });
+    function ok(j){
+      const rows = parseMonitor(j);
+      if (!rows){ return next(); }        // 接口通了但不是监控数据（比如站点自己的 /api/status）
+      monitorMap = foldMonitor(rows);
+      monitorSrc = url.replace(/^https?:\/\//i, '');
+      markMonNone(monitorTryId, false);
+      monitorBusy = false;
+      renderModels();
+    }
+  }
+  next();
+}
+let modelProbe = {};      // {模型名: {st:'ok'|'bad'|'run', ms, msg}}
+let probeRunning = false;
+function probeRowHTML(name){
+  const r = modelProbe[name];
+  if (!r) return '<button class="mprobe" type="button" data-probe="' + esc(name) + '">测</button>';
+  if (r.st === 'run') return '<span class="mprobe run">测…</span>';
+  if (r.st === 'ok') return '<button class="mprobe on" type="button" data-probe="' + esc(name) + '">' + r.ms + 'ms</button>';
+  const t = String(r.msg || '失败');
+  return '<button class="mprobe bad" type="button" data-probe="' + esc(name) + '" title="' + esc(t) + '">' + esc(t.length > 10 ? t.slice(0, 10) + '…' : t) + '</button>';
+}
+function probeOne(s, name){
+  modelProbe[name] = { st: 'run' };
+  renderModels();
+  const key = (s.apiKeys && s.apiKeys[0] && s.apiKeys[0].key) || s.apiKey || '';
+  if (!key){ modelProbe[name] = { st: 'bad', msg: '没填密钥' }; renderModels(); return Promise.resolve(); }
+  const bases = apiBases(s);
+  const t0 = Date.now();
+  return new Promise(function(resolve){
+    let i = 0;
+    function next(){
+      if (i >= bases.length){ modelProbe[name] = { st: 'bad', msg: '连不上站点' }; renderModels(); return resolve(); }
+      const url = bases[i++].replace(/\/+$/, '') + '/chat/completions';
+      let ctrl = null, timer = null;
+      try { ctrl = new AbortController(); } catch (e) {}
+      if (ctrl) timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, 25000);
+      fetch(url, {
+        method: 'POST', signal: ctrl ? ctrl.signal : undefined, cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify({ model: name, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false })
+      }).then(function(r){
+        if (timer) clearTimeout(timer);
+        return r.text().then(function(t){ return { r: r, t: t }; }, function(){ return { r: r, t: '' }; });
+      }, function(){
+        if (timer) clearTimeout(timer);
+        return null;
+      }).then(function(res){
+        if (!res){ return next(); }                       // 网络层失败：换个 base 再试
+        const ms = Date.now() - t0;
+        let j = null; try { j = JSON.parse(res.t); } catch (e) {}
+        const okModel = res.r.ok && j && (j.choices || j.id);
+        if (okModel){ modelProbe[name] = { st: 'ok', ms: ms }; renderModels(); return resolve(); }
+        const raw = (j && (j.error && j.error.message || j.message)) || (res.t ? res.t.replace(/\s+/g, ' ').trim() : '');
+        if (res.r.status === 404 && i < bases.length) return next();
+        modelProbe[name] = { st: 'bad', msg: raw ? raw.slice(0, 40) : ('HTTP ' + res.r.status) };
+        renderModels(); resolve();
+      });
+    }
+    next();
+  });
+}
+function probeAll(s){
+  if (probeRunning) return;
+  const list = modelItems.map(function(m){ return m.name; }).slice(0, 30);
+  if (!list.length){ toast('这个站还没有模型可测'); return; }
+  probeRunning = true;
+  toast('正在逐个测速（每个模型发一次最小请求，会消耗一点点额度）');
+  let idx = 0;
+  function worker(){
+    if (idx >= list.length) return Promise.resolve();
+    const name = list[idx++];
+    return probeOne(s, name).then(worker);
+  }
+  Promise.all([worker(), worker(), worker()]).then(function(){
+    probeRunning = false;
+    const ok = list.filter(function(n){ return modelProbe[n] && modelProbe[n].st === 'ok'; }).length;
+    toast('测速完成：通 ' + ok + ' / 不通 ' + (list.length - ok));
+  });
+}
 function openModels(id){
   const s = sites.find(function(x){ return x.id === id; });
   if (!s) return;
@@ -3592,6 +3953,8 @@ function openModels(id){
   modelLoading = false;
   modelProgress = '';
   modelSeq++;   // 丢掉上一次没回来的请求
+  modelProbe = {};
+  monitorMap = {}; monitorSrc = '';
 
   const cached = readModelCache()[id];
   modelGroupSel = readGroupSel()[id] || '';
@@ -3643,6 +4006,8 @@ function openModels(id){
     syncRateBox();
     renderModels();
   });
+
+  loadMonitor(s);   // 站方监控页（成功率/首字/响应）与价单分开拉，谁先回来谁先显示
 
   // 有缓存先显示，过期了再静默刷新
   const stale = !modelAt || (Date.now() - modelAt > MODEL_TTL);
@@ -3738,8 +4103,21 @@ document.getElementById('mRefresh').onclick = function(){
   modelItems = []; modelAt = 0; modelPriced = false; modelErrMsg = ''; modelErrFrom = '';
   document.getElementById('mBody').innerHTML = '<div class="mmsg">正在读取…</div>';
   loadModels(s, true);
+  loadMonitor(s, true);
   toast('正在重新读取');
 };
+document.getElementById('mProbeAll').onclick = function(){
+  const s = sites.find(function(x){ return x.id === modelSiteId; });
+  if (!s) return;
+  probeAll(s);
+};
+document.getElementById('mBody').addEventListener('click', function(e){
+  const b = e.target.closest('[data-probe]');
+  if (!b || b.classList.contains('run')) return;
+  const s = sites.find(function(x){ return x.id === modelSiteId; });
+  if (!s) return;
+  probeOne(s, b.dataset.probe);
+});
 document.getElementById('mGrp').addEventListener('change', function(e){
   modelGroupSel = e.target.value;
   saveGroupSel(modelSiteId, modelGroupSel);
@@ -4170,6 +4548,14 @@ grid.addEventListener('click', function(e){
 // 结果行里的「去签到」：不拦默认动作（照常开新页去站里签），只是当场记成今天签过了，
 // 这样一键签到下次不会再把它拎出来排队
 document.addEventListener('click', function(e){
+  const any0 = e.target.closest('.ck-go[data-edit="1"]');
+  if (any0){
+    e.preventDefault();
+    const st0 = sites.find(function(x){ return x.id === any0.dataset.ckid; });
+    document.getElementById('maskCheckin').classList.remove('show');
+    if (st0) openModal(st0);
+    return;
+  }
   const any = e.target.closest('.ck-go');
   if (any && any.dataset.mark !== '1'){
     if (any.dataset.note === 'cond') toast('这站今天条件还不够，先别记已签到（达标后再点一键签到）');
@@ -4378,6 +4764,7 @@ function openModal(s){
   document.getElementById('fApiUrl').value = s ? s.apiUrl : '';
   renderKeyList(s ? s.apiKeys : []);
   document.getElementById('fCheckin').value = s ? s.checkinUrl : '';
+  document.getElementById('fMonitor').value = s ? (s.monitorUrl || '') : '';
   document.getElementById('fToken').value = s ? (s.accessToken || '') : '';
   document.getElementById('fUid').value = s ? (s.uid || '') : '';
   document.getElementById('fCurRatio').value = (s && s.curRatio) ? String(s.curRatio) : '';
@@ -4466,6 +4853,7 @@ document.getElementById('btnSave').onclick = function(){
     uid: document.getElementById('fUid').value.trim(),
     curRatio: (function(v){ const x = Number(String(v).trim()); return (isFinite(x) && x > 0) ? x : ''; })(document.getElementById('fCurRatio').value),
     checkinUrl: document.getElementById('fCheckin').value.trim(),
+    monitorUrl: document.getElementById('fMonitor').value.trim(),
     note: document.getElementById('fNote').value.trim(),
     group: groupName,
     kind: kindEl ? kindEl.value : 'checkin'
@@ -4506,7 +4894,7 @@ const CK_LABEL = {
   net:     '连不上站点',
   fail:    '签到失败'
 };
-function ckClassify(j, status){
+function ckClassify(j, status, s){
   const msg = String((j && (j.message || (j.error && j.error.message))) || '').trim();
   const code = String((j && j.code) || '');
   if (j && j.success === true){
@@ -4525,7 +4913,11 @@ function ckClassify(j, status){
 
   if (/ACCESS_TOKEN_SCOPE_DENIED|scope/i.test(code) || (/permission/i.test(msg) && /wallet|write/i.test(msg + code))) return { state: 'scope', raw: msg, msg: CK_LABEL.scope };
   if (/insufficient privileges|权限不足/i.test(msg)) return { state: 'priv', raw: msg, msg: CK_LABEL.priv };
-  if (/invalid access token|invalid token|令牌无效|无效的令牌|legacy access token|retired|未登录|not logged/i.test(msg)) return { state: 'authTok', raw: msg, msg: CK_LABEL.authTok };
+  if (/invalid access token|invalid token|access[\s_-]*token\s*(无效|失效|is invalid)|令牌无效|无效的令牌|legacy access token|retired|未登录|not logged/i.test(msg)){
+    // new-api 认访问令牌时要配 New-Api-User 头，只填令牌不填用户 ID 也会被判「令牌无效」
+    const noUid = !String((s && s.uid) || '').trim();
+    return { state: 'authTok', raw: msg, msg: noUid ? '访问令牌无效 · 可能缺用户 ID' : CK_LABEL.authTok };
+  }
   if (/New-Api-User[^\n]*not provided/i.test(msg)) return { state: 'uid', raw: msg, msg: '缺用户 ID（填上再试）' };
   if (status === 404) return { state: 'noep', raw: msg, msg: CK_LABEL.noep };
   if (!status) return { state: 'net', raw: msg, msg: CK_LABEL.net };
@@ -4553,12 +4945,12 @@ function ckOnce(root, s, useProxy, timeout, path){
     key: String(s.accessToken || '').trim(),
     uid: String(s.uid || '').trim(),
     timeout: timeout
-  }).then(function(j){ return ckClassify(j, 200); }, function(e){
+  }).then(function(j){ return ckClassify(j, 200, s); }, function(e){
     const body = String((e && e.body) || '');
     let j = null;
     try { j = JSON.parse(body); } catch (_) {}
     const st0 = (e && e.status) || 0;
-    const c = ckClassify(j || {}, st0);
+    const c = ckClassify(j || {}, st0, s);
     c.status = st0;
     // 站点直接回挑战页（CF 盾 / Turnstile）而不是 JSON，同样算「要过一次验证」
     if (/turnstile|captcha|cf-chl|challenge-platform/i.test(body)) return { state: 'verify', raw: '', msg: CK_LABEL.verify };
@@ -4688,6 +5080,10 @@ function ckActOf(s, state){
   if (state === 'notoken'){
     return { href: entryUrl(s, 'checkin') || safeUrl(s.homeUrl) || origin, label: '去签到', mark: true };
   }
+  if (state === 'authTok' && !String(s.uid || '').trim()){
+    // 令牌填了却被判无效，多半是这站要 New-Api-User 头：别急着让她再建一个令牌，先补用户 ID
+    return { href: '#', label: '填用户 ID', ghost: true, edit: true };
+  }
   if (state === 'scope' || state === 'priv' || state === 'authTok' || state === 'uid'){
     // 这几个是「令牌有了但不好使」，才需要去建/改令牌；站点自己说没有令牌体系就别指过去了
     if (tokFlagCache[s.id] === false){
@@ -4742,6 +5138,7 @@ function ckPaint(id, state, text, running){
     a.dataset.mark = act.mark ? '1' : '0';
     a.dataset.note = act.note || '';
     a.dataset.ckid = id;
+    a.dataset.edit = act.edit ? '1' : '';
     a.innerHTML = '<span>' + esc(act.label.replace(/\s*↗\s*$/, '')) + '</span>';
     a.className = 'ck-go' + (act.ghost ? ' ghost' : '');
     row.classList.add('has-act');
@@ -4900,7 +5297,7 @@ function ckSumPaint(){
     if (cnt.ok) parts.push('签到成功 ' + cnt.ok);
     if (cnt.alr) parts.push('今日已签到 ' + cnt.alr);
     if (!parts.length) parts.push('没有可签到的站点');
-    if (cnt.tok && !cnt.bad) parts.push('点行尾「建令牌」补上权限就能自动签');
+    if (cnt.tok && !cnt.bad) parts.push('点行尾的按钮补上就能自动签');
     el.innerHTML = parts.map(function(t){
       return '<span class="ck-pt">' + esc(t) + '</span>';
     }).join('<span class="ck-dot">·</span>');
@@ -5587,11 +5984,47 @@ window.addEventListener('beforeinstallprompt', function(e){
   document.getElementById('tipClose').onclick = function(){ installTip.classList.remove('show'); };
 });
 
+/* 更新说明：只在「版本号换了」之后第一次打开时弹，点过就记下来，以后不再弹。
+   第一次装（本地没有旧版本记录）也不弹，别给新用户上来一个弹窗 */
+(function updateNotice(){
+  /* 只在版本变了之后弹一次；弹出来就把版本记死，之后不再弹。
+     localStorage 存不了（隐私模式、内嵌预览）就退回 cookie，两样都存不了就干脆不弹，避免每次都弹。 */
+  const KEY = 'sites_seen_build_v1';
+  function seenGet(){
+    try { const v = localStorage.getItem(KEY); if (v) return v; } catch (e) {}
+    const m = document.cookie.match(/(?:^|;\s*)seen_build=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function seenSet(v){
+    try {
+      localStorage.setItem(KEY, v);
+      if ((localStorage.getItem(KEY) || '') === v) return true;
+    } catch (e) {}
+    try {
+      document.cookie = 'seen_build=' + encodeURIComponent(v) + ';path=/;max-age=31536000;SameSite=Lax';
+      return /seen_build=/.test(document.cookie);
+    } catch (e) { return false; }
+  }
+  const prev = seenGet();
+  if (prev === BUILD) return;
+  const mask = document.getElementById('maskUpdate');
+  if (!mask) return;
+  if (!seenSet(BUILD)) return;      /* 记不住就不弹，宁可没有也不能每次都弹 */
+  document.getElementById('updV').innerHTML = prev
+    ? ('版本 ' + esc(prev) + ' → ' + esc(BUILD))
+    : ('版本 ' + esc(BUILD));
+  setTimeout(function(){ mask.classList.add('show'); }, 900);
+  function close(){ mask.classList.remove('show'); }
+  document.getElementById('updOk').onclick = close;
+  mask.addEventListener('click', function(e){ if (e.target === mask) close(); });
+})();
+
 window.__panel = {
   render: render, sites: function(){ return sites; }, applySkin: applySkin,
   isChecked: isChecked, entryUrl: entryUrl, siteOrigin: siteOrigin, today: today,
   cardHTML: cardHTML, maskKey: maskKey, copyText: copyText, openDetail: openDetail,
   openModels: openModels, loadModels: loadModels,
+  loadMonitor: loadMonitor, monitorMap: function(){ return monitorMap; }, monitorSrc: function(){ return monitorSrc; },
   modelRate: function(){ return modelRate; },
   setFilter: function(f){ filter = f; render(); },
   setKeyword: function(k){ keyword = k; render(); },
