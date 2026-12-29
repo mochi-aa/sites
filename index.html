@@ -1727,6 +1727,12 @@ a.mini-btn{display:inline-flex;align-items:center;justify-content:center;text-de
     <h2>更新说明</h2>
     <div class="upd-v" id="updV"></div>
     <div class="upd-body">
+      <div class="upd-h">站点填一半不怕丢了</div>
+      <p>新增或编辑站点时，点到弹窗外面的空白不会再把它关掉，手滑一下也不用从头填。</p>
+      <p>边填边自动存：刷新、关标签页、电脑休眠，下次点「新增站点」（或同一个站的「编辑」）会把上次的内容带回来，弹一句「已恢复上次没填完的内容」。</p>
+      <p>点「取消」就是不要了，直接清空；想重新从头填，点标题右边的「清空草稿」。</p>
+      <div class="upd-h">设置里能看使用说明</div>
+      <p>设置最下面多了「使用说明」，点「打开文档」下载一份 Word，讲清怎么部署转发地址、怎么填访问令牌、签到为什么会失败。</p>
       <div class="upd-h">单价不再乘汇率</div>
       <p>「查看模型」里的单价现在和站点模型广场上写的一样：写 0.018 就显示 0.018，$ 只当符号用，不再拿 7.3 这种汇率往上乘。</p>
       <p>原来那个「1$ = ? 元」的格子也一并去掉了，价单没有汇率可调，看着更省心。</p>
@@ -1813,7 +1819,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29af';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29ag';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
