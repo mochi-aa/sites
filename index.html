@@ -1600,12 +1600,6 @@ border:1px solid rgba(255,255,255,.92);
         <select id="mGrp" aria-label="结算分组"></select>
         <span class="mgrp-ar" aria-hidden="true">▾</span>
       </div>
-      <div class="mrate" id="mRateBox">
-        <span class="mrate-eq">1$ =</span>
-        <input id="mRate" type="number" step="0.1" min="0" inputmode="decimal" aria-label="汇率">
-        <span class="mrate-u">元</span>
-        <span class="mrate-tip" id="mRateTip">站点</span>
-      </div>
       <button class="mini-btn" id="mRefresh" type="button">刷新</button>
     </div>
   </div>
@@ -1725,6 +1719,9 @@ border:1px solid rgba(255,255,255,.92);
     <h2>更新说明</h2>
     <div class="upd-v" id="updV"></div>
     <div class="upd-body">
+      <div class="upd-h">单价不再乘汇率</div>
+      <p>「查看模型」里的单价现在和站点模型广场上写的一样：写 0.018 就显示 0.018，$ 只当符号用，不再拿 7.3 这种汇率往上乘。</p>
+      <p>原来那个「1$ = ? 元」的格子也一并去掉了，价单没有汇率可调，看着更省心。</p>
       <div class="upd-h">新增模型监控</div>
       <p>在卡片上点「查看模型」，每个模型名下面多一行小字：成功率、首字、响应，有的站还给吞吐（多少 t/s）。整站都没读到这条接口的，就不显示这行。</p>
       <p>读不出来的可以自己补：点卡片上的「编辑」，在「监控页地址」里填站方那个监控页的网址，填完再去「查看模型」就会照着读。</p>
@@ -1800,7 +1797,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29z';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29ab';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2936,9 +2933,10 @@ function loadBalance(s){
    数据优先读站点自己的 /api/pricing —— new-api / one-api 系站点都开放了这个接口，
    并且带 CORS 头，网页可以直接抓；抓不到再退到 /api/models、/v1/models（要密钥，只有模型名）。
    价格换算：这类站点内部以美元计价，1 美元 = 500000 quota。
-     · 按次计费：每次 = model_price × 分组倍率 × 汇率
-     · 按量计费：每百万 tokens 输入 = model_ratio × 2 美元 × 分组倍率 × 汇率
+     · 按次计费：每次 = model_price × 分组倍率
+     · 按量计费：每百万 tokens 输入 = model_ratio × 2 × 分组倍率
                 输出再乘 completion_ratio
+   价格一律 1:1 照抄站点的数字（符号只是符号，不乘汇率）。
    ------------------------------------------------------ */
 const MODEL_CACHE_KEY = 'sites_models_cache_v1';
 /* 面板自带的公共中转（搭在 Cloudflare Pages 上，只转发 GET，不带任何密钥）。
@@ -2980,7 +2978,7 @@ let modelSeq = 0;
 let modelFilter = 'all';
 let modelVendor = 'all';   // 供应商筛选（全部 / 具体厂商）
 let modelKw = '';
-let modelRate = RATE_DEFAULT;
+let modelRate = 1;            // 历史遗留：价单已是 1:1，不再有任何汇率
 let modelSym = '¥';          // 报价用的货币符号（站点是自定义货币就跟着站点，如 🐾）
 let modelSymOnly = false;     // 符号站（USD / CUSTOM）：照抄站点数字，不换算汇率
 let modelDispType = '';       // 站点自己的展示类型：CNY / USD / CUSTOM
@@ -2989,7 +2987,7 @@ let modelManualRatio = 0;     // 站点里手填的充值比例，填了就用�
 let rateKnown = false;      // 汇率到底是「站点给的」还是「默认值」
 let modelProgress = '';                 // 「第 2/7 个地址」这种进度
 let proxyBadUntil = 0;                  // 代理刚超时过就先别再用它，免得每个地址都等十几秒
-let rateAuto = true;                              // 当前汇率是不是站点自己给的
+
 
 function readStatusCache(){
   try {
@@ -3494,17 +3492,17 @@ function modelPriceHTML(m){
   const qpu = siteQuotaPerUnit || 500000;
   const sy = modelSym || '¥';
   if (m.qt === 1){
-    const yuan = m.mp * gr * modelRate;
+    const yuan = m.mp * gr;   // 1:1 照抄站点数字，不乘任何汇率
     return '<div class="mprice">' + sy + money(yuan) + '<span class="u">/ ' + (m.unit || '次') + '</span></div>';
   }
   const perUsd = 2;                                 // 站点口径：1M tokens 的美元价 = ratio × 2
   // 有 billing_expr 系数就用站点的；没有才回落到 ratio × 2
   const inBase = (m.ei != null) ? m.ei : m.mr * perUsd;
   const outBase = (m.eo != null) ? m.eo : m.mr * (m.cr > 0 ? m.cr : 1) * perUsd;
-  const inp = inBase * gr * modelRate;
-  const out = outBase * gr * modelRate;
+  const inp = inBase * gr;
+  const out = outBase * gr;
   const cacheBase = (m.ec != null) ? m.ec : (m.cc > 0 ? m.mr * m.cc * perUsd : null);
-  const cache = (cacheBase != null) ? cacheBase * gr * modelRate : null;
+  const cache = (cacheBase != null) ? cacheBase * gr : null;
   return '<div class="mprice">输入 ' + sy + money(inp) + '<span class="u">/ 1M</span>' +
     '<span class="sub">输出 ' + sy + money(out) + '<span class="u">/ 1M</span></span>' +
     (cache != null && cache > 0
@@ -4107,14 +4105,9 @@ function openModels(id){
   document.getElementById('mName').textContent = s.name;
   document.getElementById('mKw').value = '';
 
-  // 汇率：站点手动指定 > 站点 /api/status 自带 > 默认 7.3
+  // 价单 1:1 照抄站点数字，不需要汇率；这里只取站点的货币符号与展示类型
   siteQuotaPerUnit = 500000;
   const st = readStatusCache()[id];
-  const override = Number(s.rateOverride);
-  rateAuto = !(isFinite(override) && override > 0);
-  if (!rateAuto){ modelRate = override; rateKnown = true; }
-  else if (usdRateOf(st) != null){ modelRate = usdRateOf(st); rateKnown = true; }
-  else { modelRate = RATE_DEFAULT; rateKnown = false; }
   modelSym = siteSymOf(st);
   modelDispType = String((st && st.dispType) || '');
   modelCurRate = (st && isFinite(Number(st.curRate)) && Number(st.curRate) > 0) ? Number(st.curRate) : 1;
@@ -4127,17 +4120,13 @@ function openModels(id){
   maskModels.classList.add('show');
   document.getElementById('mBody').scrollTop = 0;
 
-  // 顺便核对一次站点汇率（一小时缓存）
+  // 顺便核对一次站点状态（一小时缓存）：只为了货币符号和代币口径
   loadSiteStatus(s, function(payload){
     if (modelSiteId !== id) return;
     // 站点 /api/status 读不到时回调会给 null（很常见：没开跨域、也不走代理），
-    // 这时候沿用上一次的汇率就行，别在这里报错把后面的渲染整段打断
+    // 这时候沿用上一次的就行，别在这里报错把后面的渲染整段打断
     if (!payload) return;
     siteQuotaPerUnit = payload.quotaPerUnit || 500000;
-    if (rateAuto && usdRateOf(payload) != null){
-      modelRate = usdRateOf(payload);
-      rateKnown = true;
-    }
     modelSym = siteSymOf(payload);
     modelDispType = String(payload.dispType || '');
     modelCurRate = (isFinite(Number(payload.curRate)) && Number(payload.curRate) > 0) ? Number(payload.curRate) : 1;
@@ -4168,29 +4157,9 @@ function syncRatioTag(){
   el.textContent = '1 : ' + (Math.round(ratio * 100) / 100) + ' ' + (modelSym || '代币');
 }
 
+/* 价单一律按站点的数字 1:1 显示，没有汇率可调；这里只剩「代币站标一下充值比例」 */
 function syncRateBox(){
-  const input = document.getElementById('mRate');
-  const tip = document.getElementById('mRateTip');
-  const box = document.getElementById('mRateBox');
-  if (box){
-    const eq = box.querySelector('.mrate-eq');
-    const un = box.querySelector('.mrate-u');
-    if (eq) eq.textContent = modelSymOnly ? '站点按' : '1$ =';
-    if (un) un.textContent = modelSymOnly ? (' ' + (modelSym || '¥') + ' 计价') : '元';
-    if (input) input.style.display = modelSymOnly ? 'none' : '';
-  }
   syncRatioTag();
-  const val = String(Math.round(modelRate * 100) / 100);
-  if (input) {
-    input.value = val;
-    input.style.width = Math.max(3, val.length) + 'ch';   // 位数多了自动放宽，不裁字
-  }
-  if (tip) {
-    // 站点用代币计价时，把「充值比例」写出来，方便对着站点控制台核对
-    tip.style.display = modelSymOnly ? 'none' : '';
-    tip.textContent = !rateAuto ? '手动' : (rateKnown ? '站点' : '默认');
-    tip.classList.toggle('manual', !rateAuto);
-  }
 }
 
 function loadModels(s, showLoading){
@@ -4282,64 +4251,6 @@ document.getElementById('mVendors').addEventListener('click', function(e){
   modelVendor = (v === 'all' || modelVendor === v) ? 'all' : v;   // 再点一次取消
   renderModels();
 });
-document.getElementById('mRate').addEventListener('change', function(e){
-  const s = sites.find(function(x){ return x.id === modelSiteId; });
-  if (!s) return;
-  const raw = String(e.target.value).trim();
-  if (!raw){                                  // 清空 = 回到站点自带汇率
-    s.rateOverride = '';
-    const st = readStatusCache()[s.id];
-    modelRate = (usdRateOf(st) != null) ? usdRateOf(st) : RATE_DEFAULT;
-    rateKnown = (usdRateOf(st) != null);
-    modelSym = siteSymOf(st);
-    rateAuto = true;
-    saveSites();
-    syncRateBox();
-    renderModels();
-    return;
-  }
-  const v = parseFloat(raw);
-  if (!isFinite(v) || v <= 0 || v > 100){ e.target.value = String(modelRate); return; }
-  s.rateOverride = Math.round(v * 100) / 100;
-  modelRate = s.rateOverride;
-  rateKnown = true;
-  rateAuto = false;
-  saveSites();
-  syncRateBox();
-  renderModels();
-});
-
-/* 长按汇率胶囊 0.8 秒：清掉手动值，回到站点自带汇率（在输入框里长按仍是选字） */
-(function(){
-  const box = document.getElementById('mRateBox');
-  if (!box) return;
-  let timer = null, sx = 0, sy = 0;
-  function stop(){ if (timer){ clearTimeout(timer); timer = null; } }
-  box.addEventListener('pointerdown', function(e){
-    if (e.target && e.target.id === 'mRate') return;
-    sx = e.clientX; sy = e.clientY;
-    stop();
-    timer = setTimeout(function(){
-      timer = null;
-      if (rateAuto) { toast('现在就是跟随站点的汇率'); return; }
-      const st = sites.find(function(x){ return x.id === modelSiteId; });
-      if (!st) return;
-      st.rateOverride = '';
-      const c = readStatusCache()[st.id];
-      modelRate = (usdRateOf(c) != null) ? usdRateOf(c) : RATE_DEFAULT;
-      rateAuto = true;
-      saveSites();
-      syncRateBox();
-      renderModels();
-      toast(modelSymOnly ? '已恢复跟随站点：按 ' + (modelSym || '¥') + ' 原样显示' : '已恢复跟随站点汇率：1$ = ' + modelRate + ' 元');
-    }, 800);
-  });
-  box.addEventListener('pointermove', function(e){
-    if (timer && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) stop();
-  });
-  ['pointerup','pointercancel','pointerleave'].forEach(function(k){ box.addEventListener(k, stop); });
-})();
-
 /* ---------------- 事件 ---------------- */
 let pressTimer = null, longPressed = false, pressTarget = null;
 
@@ -6174,14 +6085,10 @@ function showUpdateNotice(){
 }
 /* 有些版本只是修 bug、调样式，不值得为它弹窗：把 BUILD 写进这张表，
    打开时只记版本、不弹；要回看还是点设置里的「更新说明」。 */
-const NO_POPUP_BUILDS = ['2026-12-29z'];
+/* 更新说明只在你点设置里的「更新说明」时才打开，任何时候都不自动弹。
+   打开页面只把当前版本静默记下来，别的什么都不做。 */
 function maybeUpdateNotice(){
-  try {
-    if (seenBuildGet() === BUILD) return;
-    if (NO_POPUP_BUILDS.indexOf(BUILD) >= 0){ seenBuildSet(BUILD); return; }
-    if (!seenBuildSet(BUILD)) return;
-    showUpdateNotice();
-  } catch (e) {}
+  try { if (seenBuildGet() !== BUILD) seenBuildSet(BUILD); } catch (e) {}
 }
 const verNoteBtn = document.getElementById('verNote');
 if (verNoteBtn) verNoteBtn.onclick = function(){ showUpdateNotice(); };
