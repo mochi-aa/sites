@@ -348,6 +348,13 @@ border:1px solid rgba(255,255,255,.7);
   box-shadow:var(--shadow);transition:all var(--dur) var(--ease);
 }
 .icon-btn svg{width:14px;height:14px;display:block}
+/* 有未读更新说明时的小红点 */
+.has-dot{position:relative}
+.dot{
+  position:absolute;top:-1px;right:-1px;width:7px;height:7px;border-radius:50%;
+  background:#e5484d;box-shadow:0 0 0 2px var(--bg);pointer-events:none;
+}
+.dot-in{top:-2px;right:-2px;width:6px;height:6px}
 .icon-btn:active{transform:scale(.92)}
 [data-skin="clay"] .icon-btn,[data-skin="neu"] .icon-btn{box-shadow:var(--shadow-btn)}
 [data-skin="liquid"] .icon-btn{
@@ -1117,6 +1124,7 @@ border:1px solid rgba(255,255,255,.92);
   min-height:26px;transition:all var(--dur) var(--ease);
 }
 .mini-btn:active{opacity:.55}
+a.mini-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .mini-btn.ok{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 
 /* ===== 多密钥列表 ===== */
@@ -1168,7 +1176,22 @@ border:1px solid rgba(255,255,255,.92);
 #maskConfirm .modal-actions{margin-top:12px;gap:8px}
 #maskConfirm .modal-actions button{min-height:38px;padding:9px 10px;font-size:13px}
 .btn-ghost{background:var(--surface);border:var(--border);color:var(--text);box-shadow:var(--shadow)}
-.upd-body{font-size:13px;line-height:1.65;color:var(--text)}
+.upd-body{font-size:13px;line-height:1.65;color:var(--text);max-height:44vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}
+.upd-item{border-top:1px solid var(--line)}
+.upd-item:first-child{border-top:0}
+.upd-item summary{
+  list-style:none;display:grid;grid-template-columns:1fr auto;align-items:center;
+  column-gap:10px;row-gap:3px;padding:10px 0;cursor:pointer;
+}
+.upd-t{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd-p{grid-column:1;font-size:11px;line-height:1.4;opacity:.58;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd-item[open] .upd-p{display:none}
+.upd-item summary::-webkit-details-marker{display:none}
+.upd-item summary::after{content:'+';grid-column:2;grid-row:1;font-weight:400;opacity:.45;font-size:16px;line-height:1}
+.upd-item[open] summary::after{content:'–'}
+.upd-item summary:active{opacity:.6}
+.upd-c{padding:0 0 8px}
+.upd-c p:last-child{margin-bottom:2px}
 .upd-v{font-size:11px;color:var(--ink3,#8a8a8a);margin:-2px 0 8px}
 .upd-h{font-weight:600;margin:10px 0 4px;font-size:13px}
 .upd-body p{margin:0 0 6px}
@@ -1178,6 +1201,26 @@ border:1px solid rgba(255,255,255,.92);
 #maskUpdate{z-index:60}
 #maskUpdate .modal{max-width:340px}
 .upd-modal .modal-actions button{width:100%}
+#maskGuide{z-index:65}   /* 从设置里点开时压在设置上面 */
+/* ===== 使用说明（面板内网页版，可选中可复制） ===== */
+.guide-body{font-size:13px;line-height:1.68;color:var(--text);-webkit-user-select:text;user-select:text}
+.guide-body h4{font-size:13.5px;font-weight:800;margin:16px 0 7px;letter-spacing:.01em}
+.guide-body h4:first-child{margin-top:2px}
+.guide-body p{margin:0 0 8px}
+.guide-body ul,.guide-body ol{margin:0 0 9px;padding-left:19px}
+.guide-body li{margin:0 0 5px}
+.guide-codewrap{position:relative;margin:0 0 10px}
+.guide-code{
+  white-space:pre-wrap;word-break:break-word;margin:0;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;line-height:1.6;
+  background:var(--surface);border:var(--border);border-radius:10px;padding:10px 10px 22px;
+  -webkit-user-select:text;user-select:text;
+}
+.guide-copy{position:absolute;right:6px;bottom:6px;opacity:.75}
+.guide-table{width:100%;border-collapse:collapse;font-size:11px;margin:0 0 10px}
+.guide-table th,.guide-table td{border:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top;line-height:1.5}
+.guide-table th{background:var(--surface);font-weight:700;white-space:nowrap}
+[data-skin="riso"] .guide-code,[data-skin="riso"] .guide-table th{border-radius:0}
 .btn-main{background:var(--accent);color:var(--accent-ink)}
 
 /* ===== 查看模型（报价卡片） =====
@@ -1396,7 +1439,8 @@ border:1px solid rgba(255,255,255,.92);
           <path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>
         </svg>
       </button>
-      <button class="icon-btn" id="btnSkin" aria-label="设置" title="设置">
+      <button class="icon-btn has-dot" id="btnSkin" aria-label="设置" title="设置">
+        <span class="dot" id="gearDot" hidden></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3.2"/>
           <path d="M19.1 14.9a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3.2a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3.2a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.5 1z"/>
@@ -1726,15 +1770,154 @@ border:1px solid rgba(255,255,255,.92);
     <h2>更新说明</h2>
     <div class="upd-v" id="updV"></div>
     <div class="upd-body">
-      <div class="upd-h">单价不再乘汇率</div>
-      <p>「查看模型」里的单价现在和站点模型广场上写的一样：写 0.018 就显示 0.018，$ 只当符号用，不再拿 7.3 这种汇率往上乘。</p>
-      <p>原来那个「1$ = ? 元」的格子也一并去掉了，价单没有汇率可调，看着更省心。</p>
-      <div class="upd-h">新增模型监控</div>
-      <p>在卡片上点「查看模型」，每个模型名下面多一行小字：成功率、首字、响应，有的站还给吞吐（多少 t/s）。整站都没读到这条接口的，就不显示这行。</p>
-      <p>读不出来的可以自己补：点卡片上的「编辑」，在「监控页地址」里填站方那个监控页的网址，填完再去「查看模型」就会照着读。</p>
-      <p>想刷新就点那行末尾的小圆圈按钮，只重读速率，列表不会重排，也不会跳回顶部。</p>
+      <details class="upd-item">
+        <summary><span class="upd-t">站点填一半不怕丢了</span><span class="upd-p">点到弹窗外不再自动关闭，边填边自动存草稿，刷新后还能带回来，点取消就是不要了。</span></summary>
+        <div class="upd-c">
+          <p>新增或编辑站点时，点到弹窗外面的空白不会再把它关掉，手滑一下也不用从头填。</p>
+          <p>边填边自动存：刷新、关标签页、电脑休眠，下次点「新增站点」（或同一个站的「编辑」）会把上次的内容带回来，弹一句「已恢复上次没填完的内容」。</p>
+          <p>点「取消」就是不要了，直接清空；想重新从头填，点标题右边的「清空草稿」。</p>
+        </div>
+      </details>
+      <details class="upd-item">
+        <summary><span class="upd-t">设置里能看使用说明</span><span class="upd-p">设置最下面点「打开使用说明」，部署地址、访问令牌、签到失败、读不到怎么办都写在里面。</span></summary>
+        <div class="upd-c">
+          <p>设置最下面多了「使用说明」，点「打开使用说明」直接在面板里看，讲清怎么部署转发地址、怎么填访问令牌、签到为什么会失败；里面的指令和代码都能一键复制。</p>
+        </div>
+      </details>
+      <details class="upd-item">
+        <summary><span class="upd-t">新增模型监控</span><span class="upd-p">模型名下面多一行成功率、首字、响应，有的站还有吞吐，读不到可以自己填监控页地址。</span></summary>
+        <div class="upd-c">
+          <p>在卡片上点「查看模型」，每个模型名下面多一行小字：成功率、首字、响应，有的站还给吞吐（多少 t/s）。整站都没读到这条接口的，就不显示这行。</p>
+          <p>读不出来的可以自己补：点卡片上的「编辑」，在「监控页地址」里填站方那个监控页的网址，填完再去「查看模型」就会照着读。</p>
+          <p>想刷新就点那行末尾的小圆圈按钮，只重读速率，列表不会重排，也不会跳回顶部。</p>
+        </div>
+      </details>
     </div>
     <div class="modal-actions"><button class="btn-main" id="updOk" type="button">知道了</button></div>
+  </div>
+</div>
+
+
+<!-- 使用说明：面板内的网页版，正文可选中、指令和代码可一键复制 -->
+<div class="mask" id="maskGuide">
+  <div class="modal guide-modal">
+    <h2>使用说明</h2>
+    <div class="guide-body">
+      <h4>一、如何添加部署地址（读余额和签到要用，不填也能正常用其他功能）</h4>
+      <p>读余额和签到，是浏览器直接去请求站点接口。站点不给跨域头时浏览器一律拦掉，表现就是余额读不出来、签到连不上。这时需要一个转发地址：面板把真实地址放进 ?u= 参数，它替你去请求，再把结果带回来。它不存任何令牌，只把 Authorization、New-Api-User 原样转过去。</p>
+      <p>不想自己折腾，把下面这段整段发给任意 AI：</p>
+      <div class="guide-codewrap">
+        <pre class="guide-code" id="guideAiPrompt">用 Cloudflare Pages 写一个跨域代理：请求带 ?u=&lt;URL 编码过的完整地址&gt; 时，把请求（含 Authorization、New-Api-User、Content-Type 和 POST 请求体）原样转发过去，响应加 Access-Control-Allow-Origin: *，OPTIONS 预检返回 204，只允许 http 和 https，不记录请求头。最后给出 _worker.js 代码和上传步骤。</pre>
+        <button class="mini-btn guide-copy" type="button">复制</button>
+      </div>
+      <p>想自己动手也行，免费，十分钟能弄完：</p>
+      <ol>
+        <li>打开 dash.cloudflare.com，注册或登录。</li>
+        <li>Workers &amp; Pages → Create → Pages → Upload assets，不用连 Git。</li>
+        <li>项目名随便起，比如 apiproxy，新建文件 _worker.js，粘下面的代码上传。</li>
+        <li>得到一个 https://xxx.pages.dev，这就是部署地址。</li>
+        <li>面板设置里的「转发地址」只填这个域名：不带斜杠、不带 ?u=，保存后所有站点共用。</li>
+      </ol>
+      <p>参考代码：</p>
+      <div class="guide-codewrap">
+        <pre class="guide-code">export default {
+  async fetch(request) {
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-allow-methods': 'GET,POST,OPTIONS',
+    };
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    const u = new URL(request.url).searchParams.get('u');
+    if (!u) return new Response('missing u', { status: 400, headers: cors });
+    let target;
+    try {
+      target = new URL(u);
+    } catch (e) {
+      return new Response('bad u', { status: 400, headers: cors });
+    }
+    if (!/^https?:$/.test(target.protocol)) {
+      return new Response('protocol not allowed', { status: 400, headers: cors });
+    }
+    const headers = new Headers();
+    for (const k of ['authorization', 'new-api-user', 'content-type', 'accept']) {
+      const v = request.headers.get(k);
+      if (v) headers.set(k, v);
+    }
+    const init = { method: request.method, headers };
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      init.body = await request.arrayBuffer();
+    }
+    const res = await fetch(target.toString(), init);
+    const out = new Headers({
+      'content-type': res.headers.get('content-type') || 'application/json',
+    });
+    Object.keys(cors).forEach(function (k) { out.set(k, cors[k]); });
+    return new Response(res.body, { status: res.status, headers: out });
+  },
+};</pre>
+        <button class="mini-btn guide-copy" type="button">复制</button>
+      </div>
+      <p><b>三条注意：</b></p>
+      <ul>
+        <li>域名用 *.pages.dev，*.workers.dev 国内经常连不上。</li>
+        <li>免费额度每天 10 万次请求，超了当天报错。</li>
+        <li>别公开给别人：他们的令牌会经过你的出口。</li>
+      </ul>
+
+      <h4>二、打开与加到桌面</h4>
+      <ol>
+        <li>iPhone 用 Safari 打开面板，安卓用 Chrome，别用微信、QQ 内置浏览器。</li>
+        <li>iPhone：底部分享 → 添加到主屏幕；安卓：菜单 → 添加到主屏幕 / 安装应用。</li>
+        <li>从桌面图标进入就是全屏，和 App 一样。</li>
+      </ol>
+
+      <h4>三、日常使用</h4>
+      <p><b>先把访问令牌配上。</b>余额、每日签到，以及锁在登录后的价单和监控，都靠访问令牌。令牌在站点后台「创建访问令牌」里生成，权限这么勾：</p>
+      <ul>
+        <li>钱包 → 查看 + 编辑：读余额（查看）、每日签到（编辑）都靠它，必勾。</li>
+        <li>个人资料 → 查看：顺手勾上，方便核对用户 ID。</li>
+        <li>API 密钥、用量、账户安全：面板用不到，不勾也能正常用。</li>
+      </ul>
+      <p>令牌是按站点分别填的：新增站点（或点卡片「编辑」）时，在弹窗里填这一站自己的访问令牌和用户 ID。一个站的令牌只能读那个站，换个站要重新生成一份；用户 ID 多数站点也得填，不填会被判「令牌无效」。</p>
+      <ul>
+        <li>看余额：打开自动刷新，点卡片上的小圆图标单独刷新。</li>
+        <li>每日签到：左下角常驻按钮一次签完；只签一个就在那张卡片上点。</li>
+      </ul>
+      <p><b>一键签名为啥会失败。</b>签到就是替你去敲各站的签到接口，站点会设门槛。签不成的都写在卡片上，右侧「去签到」跳网页手动完成：</p>
+      <ul>
+        <li>要人机验证：滑块、Turnstile、Cloudflare 盾，接口拿不到结果。</li>
+        <li>要网页登录：只认登录状态的站，令牌怎么填都签不上。</li>
+        <li>条件没达标：要昨日调用满几次、消耗够多少，面板会写还差多少。</li>
+        <li>要充值才解锁：余额低于某个数或等级不够才开放，站点原话会照抄在卡片上。</li>
+        <li>令牌问题：没填、无效、缺用户 ID、没有签到权限，分别提示。</li>
+        <li>这个站没开签到：直接跳过。</li>
+        <li>连不上：跨域被拦，按第一节填好转发地址再签。</li>
+      </ul>
+
+      <h4>四、读不到时怎么办</h4>
+      <table class="guide-table">
+        <tr><th>现象</th><th>常见原因</th><th>处理办法</th></tr>
+        <tr><td>余额或签到连不上</td><td>站点不给跨域头，或网络受限</td><td>按第一节填转发地址，或换网络后刷新</td></tr>
+        <tr><td>单价读不到</td><td>价单要登录，或同样没有跨域头</td><td>模型名照常显示，名字里的价格会自动解析；在站点编辑里补令牌和用户 ID 再试</td></tr>
+        <tr><td>没有监控那一行</td><td>该站没有公开监控接口</td><td>编辑里填站方监控页地址，重开「查看模型」</td></tr>
+        <tr><td>手机上点按钮没反应</td><td>用的是微信、QQ 内置浏览器</td><td>复制到 Safari 或 Chrome 打开</td></tr>
+        <tr><td>换设备后数据没了</td><td>数据只存在原来那台浏览器</td><td>旧设备设置里导出备份，新设备导入</td></tr>
+      </table>
+
+      <h4>五、隐私与使用边界</h4>
+      <ul>
+        <li>纯前端单文件，没有后端；站点、令牌、备注只保存在本机浏览器，不上传。</li>
+        <li>只读站点公开接口和你授权的接口，不发起对话请求、不测速，不消耗站点余额。</li>
+        <li>不提供任何站点或账号，站点都由你自己填；截图公开前给令牌前缀和真实余额打码。</li>
+      </ul>
+
+      <h4>六、版本更新</h4>
+      <p>设置里点「检查更新」比对版本号；更新说明不会自动弹，点「更新说明」才看。</p>
+    </div>
+    <div class="modal-actions"><button class="btn-main" id="guideOk" type="button">知道了</button></div>
   </div>
 </div>
 
@@ -1776,10 +1959,18 @@ border:1px solid rgba(255,255,255,.92);
       <div class="tip">所有站点共用一个阈值。卡片上余额低于它就变红，设 0 则只显示不提醒。</div>
     </div>
     <div class="set-sec">
+      <div class="set-h">使用说明</div>
+      <div class="ver-row">
+        <span class="ver-num">怎么用、怎么填令牌、签到失败怎么办</span>
+        <button class="mini-btn" id="openGuide" type="button">打开使用说明</button>
+      </div>
+      <div class="tip">在面板里直接看，不用下载；里面的指令和代码都能一键复制。</div>
+    </div>
+    <div class="set-sec">
       <div class="set-h">版本</div>
       <div class="ver-row">
         <span class="ver-num" id="verNum">当前 2026-12-29x</span>
-        <button class="mini-btn" id="verNote" type="button">更新说明</button>
+        <button class="mini-btn has-dot" id="verNote" type="button">更新说明<span class="dot dot-in" id="noteDot" hidden></span></button>
         <button class="mini-btn" id="verCheck" type="button">检查更新</button>
       </div>
       <div class="tip" id="verTip">打开设置时会自动检查一次。发现新版本在这里提示，点一下就地更新，不用清缓存。</div>
@@ -1804,10 +1995,12 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29ae';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29ap';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
+// 哪一版需要在设置上点红点提醒：只有这个版本号会点，其他版本一律静默（她说了有需要才提示）
+const DOT_BUILD = '2026-12-29ap';
 
 let sites = loadSites();
 let groups = loadGroups();          // 用户新建的分组名（不含默认）
@@ -1831,7 +2024,8 @@ const maskConfirm = document.getElementById('maskConfirm');
 const maskCheckin = document.getElementById('maskCheckin');
 const maskModels = document.getElementById('maskModels');
 const mgrbar = document.getElementById('mgrbar');
-const ALL_MASKS = [maskEdit, maskDetail, maskSkin, maskGroup, maskGroupMgr, maskConfirm, maskCheckin, maskModels, document.getElementById('maskPickGroup'), document.getElementById('maskImport')];
+const maskGuide = document.getElementById('maskGuide');
+const ALL_MASKS = [maskEdit, maskDetail, maskSkin, maskGuide, maskGroup, maskGroupMgr, maskConfirm, maskCheckin, maskModels, document.getElementById('maskPickGroup'), document.getElementById('maskImport')];
 
 // 迁移：以前在每个站点里单独填的代理，统一提到设置里
 if (!globalProxy) {
@@ -2076,14 +2270,23 @@ function copyText(text){
   return Promise.resolve(legacyCopy(t));
 }
 function legacyCopy(t){
+  let ta = null;
   try {
-    const ta = document.createElement('textarea');
-    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
+    ta = document.createElement('textarea');
+    ta.value = t;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, t.length);
     const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
     return ok;
-  } catch (e) { return false; }
+  } catch (e) {
+    return false;
+  } finally {
+    if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+  }
 }
 
 /* ---------------- 渲染 ---------------- */
@@ -6203,14 +6406,56 @@ function showUpdateNotice(){
   if (v) v.textContent = '版本 ' + BUILD;
   const m = document.getElementById('maskUpdate');
   if (m) m.classList.add('show');
+  seenBuildSet(BUILD);     // 看过了就别再点红点
+  updateDot();
 }
 /* 有些版本只是修 bug、调样式，不值得为它弹窗：把 BUILD 写进这张表，
    打开时只记版本、不弹；要回看还是点设置里的「更新说明」。 */
 /* 更新说明只在你点设置里的「更新说明」时才打开，任何时候都不自动弹。
    打开页面只把当前版本静默记下来，别的什么都不做。 */
-function maybeUpdateNotice(){
-  try { if (seenBuildGet() !== BUILD) seenBuildSet(BUILD); } catch (e) {}
+/* 有没读过的更新说明就在齿轮和「更新说明」上点个小红点：不弹窗、不打扰，
+   点开一次更新说明就把红点消掉。第一次用（没记录）只静默记版本，不点红点。 */
+function updateDot(){
+  const seen = seenBuildGet();
+  // 只有 DOT_BUILD 这一版才点红点；DOT_BUILD 留空表示这版不提示
+  const unread = !!DOT_BUILD && DOT_BUILD === BUILD && !!seen && seen !== BUILD;
+  const g = document.getElementById('gearDot');
+  const n = document.getElementById('noteDot');
+  if (g) g.hidden = !unread;
+  if (n) n.hidden = !unread;
 }
+function maybeUpdateNotice(){
+  if (!seenBuildGet()) { seenBuildSet(BUILD); }
+  updateDot();
+}
+document.getElementById('openGuide').onclick = function(){
+  maskGuide.classList.add('show');
+  const body = maskGuide.querySelector('.guide-body');
+  if (body) body.scrollTop = 0;
+};
+document.getElementById('guideOk').onclick = function(){ maskGuide.classList.remove('show'); };
+maskGuide.addEventListener('click', function(e){
+  const b = e.target.closest('.guide-copy');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const pre = b.parentNode.querySelector('.guide-code');
+  const t = pre ? pre.textContent : '';
+  if (!t) { toast('没有内容可复制'); return; }
+  // 先在点击的当下同步复制：手机 WebView 里这一步最稳，输入法的剪贴板才收得到
+  let ok = legacyCopy(t);
+  const done = function(good){
+    b.textContent = good ? '已复制' : '复制失败';
+    b.classList.toggle('ok', good);
+    setTimeout(function(){ b.textContent = '复制'; b.classList.remove('ok'); }, 1600);
+    if (!good) toast('复制失败，长按文字选一下');
+  };
+  if (ok) { done(true); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function(){ done(true); }, function(){ done(false); });
+  } else {
+    done(false);
+  }
+});
 const verNoteBtn = document.getElementById('verNote');
 if (verNoteBtn) verNoteBtn.onclick = function(){ showUpdateNotice(); };
 const maskUpdate = document.getElementById('maskUpdate');
