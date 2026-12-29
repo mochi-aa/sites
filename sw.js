@@ -2,7 +2,7 @@
  * 策略：页面与静态资源走「网络优先、失败回缓存」，保证更新能及时生效；
  * 余额查询等跨域 API 请求一律直连、不缓存、不拦截。
  */
-const CACHE = 'sites-panel-v31';
+const CACHE = 'sites-panel-v32';
 const ASSETS = [
   './',
   './index.html',
@@ -42,8 +42,13 @@ self.addEventListener('fetch', function (event) {
   // 只处理同源静态资源；中转站的余额接口直连，避免被缓存或改写
   if (url.origin !== self.location.origin) return;
 
+  // 打开页面这种导航请求永远绕过 HTTP 缓存去拿最新的（GitHub Pages 的 HTML 带
+  // max-age=600，不绕的话改完十分钟内还可能看到老版本）
+  const net = (req.mode === 'navigate' || req.destination === 'document')
+    ? fetch(req, { cache: 'no-store' })
+    : fetch(req);
   event.respondWith(
-    fetch(req).then(function (res) {
+    net.then(function (res) {
       if (res && res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(req, copy); });
