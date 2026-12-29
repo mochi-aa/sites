@@ -1748,7 +1748,7 @@ border:1px solid rgba(255,255,255,.92);
     <div class="set-sec">
       <div class="set-h">版本</div>
       <div class="ver-row">
-        <span class="ver-num" id="verNum">当前 2026-12-29u</span>
+        <span class="ver-num" id="verNum">当前 2026-12-29v</span>
         <button class="mini-btn" id="verNote" type="button">更新说明</button>
         <button class="mini-btn" id="verCheck" type="button">检查更新</button>
       </div>
@@ -1774,7 +1774,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29u';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29v';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -4726,11 +4726,14 @@ document.getElementById('pgNewSave').onclick = function(){
 document.getElementById('btnMgrDel').onclick = function(){
   const n = selected.size;
   if (!n) return;
-  if (!confirm('删除选中的 ' + n + ' 个站点？此操作不可恢复。')) return;
-  sites = sites.filter(function(s){ return !selected.has(s.id); });
-  selected.clear();
-  saveSites(); render();
-  toast('已删除 ' + n + ' 个站点');
+  // 系统 confirm 在 iOS / 各家 App 内置浏览器里会被直接吞掉（点了没反应），
+  // 一律用面板自己的确认框
+  openConfirm('删除站点', '删除选中的 ' + n + ' 个站点？此操作不可恢复。', '确认删除', function(){
+    sites = sites.filter(function(s){ return !selected.has(s.id); });
+    selected.clear();
+    saveSites(); render();
+    toast('已删除 ' + n + ' 个站点');
+  });
 };
 
 /* 编辑 */
@@ -4857,14 +4860,14 @@ document.getElementById('fGroup').addEventListener('change', syncGroupInput);
 document.getElementById('btnSave').onclick = function(){
   const name = document.getElementById('fName').value.trim();
   const homeUrl = document.getElementById('fHome').value.trim();
-  if (!name) { alert('请填写站点名称'); return; }
-  if (!homeUrl) { alert('请填写站点网址'); return; }
+  if (!name) { toast('请填写站点名称'); return; }
+  if (!homeUrl) { toast('请填写站点网址'); return; }
   const kindEl = document.querySelector('#fKind input:checked');
   // 分组：选了「新建」就先建组
   let groupName = document.getElementById('fGroup').value || '';
   if (groupName === '__new__') {
     const created = createGroup(document.getElementById('fGroupNew').value);
-    if (!created.ok) { alert(created.msg); return; }
+    if (!created.ok) { toast(created.msg); return; }
     groupName = String(document.getElementById('fGroupNew').value).trim();
     // 新建成功后立刻收起输入框并清空，避免下次打开还带着上次的名字
     document.getElementById('fGroupNew').value = '';
@@ -5699,7 +5702,7 @@ document.getElementById('btnAddGroup').onclick = openGroupModal;
 document.getElementById('groupCancel').onclick = function(){ maskGroup.classList.remove('show'); };
 document.getElementById('groupSave').onclick = function(){
   const r = createGroup(document.getElementById('fGroupName').value);
-  if (!r.ok) { alert(r.msg); return; }
+  if (!r.ok) { toast(r.msg); return; }
   maskGroup.classList.remove('show');
   toast(r.msg);
   render();
@@ -5799,7 +5802,7 @@ document.getElementById('gmList').addEventListener('click', function(e){
   } else if (op === 'save') {
     const inp = document.getElementById('gmInput');
     const r = renameGroup(name, inp ? inp.value : '');
-    if (!r.ok) { alert(r.msg); return; }
+    if (!r.ok) { toast(r.msg); return; }
     gmEditing = null;
     toast(r.msg);
     render(); renderGroupMgr();
@@ -5897,9 +5900,9 @@ document.getElementById('fileInput').onchange = function(e){
   const reader = new FileReader();
   reader.onload = function(){
     let data;
-    try { data = JSON.parse(reader.result); } catch (err) { alert('导入失败：不是合法的 JSON 文件'); return; }
+    try { data = JSON.parse(reader.result); } catch (err) { toast('导入失败：不是合法的 JSON 文件'); return; }
     const incoming = Array.isArray(data) ? data : (data && Array.isArray(data.sites) ? data.sites : null);
-    if (!incoming || !incoming.length) { alert('导入失败：文件里没有站点数据'); return; }
+    if (!incoming || !incoming.length) { toast('导入失败：文件里没有站点数据'); return; }
     importQueue = incoming.map(normalizeSite);
     importGroups = (!Array.isArray(data) && Array.isArray(data.groups))
       ? data.groups.filter(function(g){ return typeof g === 'string' && g && g !== '默认'; })
@@ -5908,7 +5911,7 @@ document.getElementById('fileInput').onchange = function(e){
     renderImportList();
     document.getElementById('maskImport').classList.add('show');
   };
-  reader.onerror = function(){ alert('读取文件失败'); };
+  reader.onerror = function(){ toast('读取文件失败'); };
   reader.readAsText(f);
 };
 let importFileTitle = null;
