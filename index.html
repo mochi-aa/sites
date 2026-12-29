@@ -13,7 +13,33 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 
 <title>站点收纳册</title>
+<script>
+/* 首屏第一帧就把皮肤、状态栏色、标签页标题定成你选的那套。
+   这条必须写在 <style> 之前：否则浏览器先按默认的侘寂配色画一帧，
+   再跳回你的皮肤，看起来就是「打开先闪一下原始页面」。 */
+(function(){
+  var SK = ['wabi','clay','riso','liquid','foil','neu'];
+  var THEME = { wabi:'#f2ede4', clay:'#f2e9dd', riso:'#faf5eb', liquid:'#f3f2ed', foil:'#0c0b10', neu:'#e0e5ec' };
+  var sk = 'wabi';
+  try { var v = localStorage.getItem('sites_panel_skin'); if (v && SK.indexOf(v) >= 0) sk = v; } catch (e) {}
+  document.documentElement.setAttribute('data-skin', sk);
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', THEME[sk] || '#ffffff');
+  try {
+    var t = JSON.parse(localStorage.getItem('sites_panel_title') || 'null');
+    if (t){
+      var main = String(t.main || '').trim(), sub = String(t.sub || '').trim();
+      if (main && (main !== 'The Archive' || sub)) document.documentElement.classList.add('title-wait');
+      if (main) document.title = sub ? main + ' · ' + sub : main;
+    }
+  } catch (e) {}
+  /* 万一主脚本哪一步出错，1.2 秒后也把标题放出来，别让它一直藏着 */
+  setTimeout(function(){ document.documentElement.classList.remove('title-wait'); }, 1200);
+})();
+</script>
 <style>
+/* 改过标题的：等主脚本把真标题填上再显示，别先闪一下默认那行 */
+html.title-wait #siteTitle, html.title-wait #siteSub{visibility:hidden}
 /* Great Vibes 内嵌字体：不依赖外网，离线可用 */
 @font-face{
   font-family:'Great Vibes';
@@ -1748,7 +1774,7 @@ border:1px solid rgba(255,255,255,.92);
     <div class="set-sec">
       <div class="set-h">版本</div>
       <div class="ver-row">
-        <span class="ver-num" id="verNum">当前 2026-12-29w</span>
+        <span class="ver-num" id="verNum">当前 2026-12-29x</span>
         <button class="mini-btn" id="verNote" type="button">更新说明</button>
         <button class="mini-btn" id="verCheck" type="button">检查更新</button>
       </div>
@@ -1774,7 +1800,7 @@ const PROXY_KEY = 'sites_panel_proxy';       // 余额代理：全局只需填�
 const LEGACY = ['sites_panel_v5','sites_panel_v4','sites_panel_v3','sites_panel_v2','checkin_panel_v1','api_panel_v4','api_panel_v3','api_panel_v2'];
 const SKINS = ['wabi','clay','riso','liquid','foil','neu'];
 const LONG_PRESS = 520;
-const BUILD = '2026-12-29w';                  // 版本标记：设置里「检查更新」靠它比对
+const BUILD = '2026-12-29z';                  // 版本标记：设置里「检查更新」靠它比对
 const DEFAULT_GROUP = '';             // 不再有「默认」分组：空字符串 = 无分组
 const FAV_GROUP = '我的收藏';         // 详情页点星标会进来的分组
 const BAL_TH_KEY = 'sites_panel_balth';// 余额提醒阈值（元）
@@ -2915,6 +2941,10 @@ function loadBalance(s){
                 输出再乘 completion_ratio
    ------------------------------------------------------ */
 const MODEL_CACHE_KEY = 'sites_models_cache_v1';
+/* 面板自带的公共中转（搭在 Cloudflare Pages 上，只转发 GET，不带任何密钥）。
+   模型广场的价单大多是公开的，但站方不给跨域头，网页直接取会被浏览器拦；
+   设置里自己填的代理连不上时，就拿这个兜底再试一次。 */
+const DEFAULT_PROXY = 'https://apiproxy-pages.pages.dev';
 const STATUS_CACHE_KEY = 'sites_status_cache_v1';  // 站点 /api/status 的缓存
 const RATE_DEFAULT = 7.3;                         // 1 美元 = 7.3 元（站点没给就用它）
 let siteQuotaPerUnit = 500000;                    // 1 美元 = 多少代币，站点可改
@@ -3093,14 +3123,20 @@ function modelCandidates(s){
   const uid = String(s.uid || '').trim();
   if (root) add(root + '/api/pricing');
   if (origin && origin !== root) add(origin + '/api/pricing');
+  // 自建聚合站（www.ygxnhzy.cn 这类）不用 new-api 那套，价单在 /api/pub/models，
+  // 直接给一整个数组，价格按「积分」给（100 积分 = ¥1）。放在前面，
+  // 免得代理重试的次数被前面那些 404 的接口耗光。
+  if (root) add(root + '/api/pub/models');
+  if (origin && origin !== root) add(origin + '/api/pub/models');
   if (root && token && uid) add(root + '/api/pricing', token, 'pricing', '');
   if (root && token) add(root + '/api/pricing', token, 'pricing', uid);
   if (origin && origin !== root && token) add(origin + '/api/pricing', token, 'pricing', uid);
   if (root) add(root + '/api/ratio_config', '', 'ratio');   // 有的站点关了 /api/pricing，这个还开着
   if (origin && origin !== root) add(origin + '/api/ratio_config', '', 'ratio');
-  if (root) add(root + '/v1/models', key, key ? 'models' : 'pricing');
-  if (apiBase) add(apiBase + '/models', key, key ? 'models' : 'pricing');
-  if (root) add(root + '/api/models', key);
+  // 这几条只给模型名，它们的 401 不该被当成「价单要登录」
+  if (root) add(root + '/v1/models', key, 'models');
+  if (apiBase) add(apiBase + '/models', key, 'models');
+  if (root) add(root + '/api/models', key, 'models');
   if (root && token) add(root + '/api/models', token, 'models', uid);
   return out;
 }
@@ -3163,7 +3199,49 @@ function fetchOnce(c){
 }
 
 /* 兼容 new-api / one-api / done-hub 等几种返回结构 */
+/* 自建聚合站的价单：一个数组，字段是 price_in_credits / price_out_credits，
+   单位「1m」；图片类给 price_credits_per_unit（每次多少积分）。
+   这类站自己就把积分除以 100 显示成人民币，所以面板也按 100 积分 = ¥1 换算，
+   不再乘汇率、不参与 new-api 的 ratio 那套计算。 */
+function parsePubModels(arr){
+  const items = [];
+  arr.forEach(function(m){
+    if (!m || typeof m !== 'object') return;
+    const name = String(m.name || '').trim();
+    if (!name) return;
+    const free = !!m.is_free;
+    const perUnit = Number(m.price_credits_per_unit);
+    const it = {
+      name: name, yuan: true, free: free, qt: 0, mr: 0, cr: 0, mp: 0, unit: '',
+      dyn: false, ei: null, eo: null, ec: null, cc: 0, eg: []
+    };
+    if (isFinite(perUnit) && perUnit > 0 && String(m.unit || '') !== '1m'){
+      it.qt = 1;
+      it.mp = perUnit / 100;              // 每次多少元
+      it.unit = '次';
+    } else {
+      const i1 = Number(m.price_in_credits);
+      const o1 = Number(m.price_out_credits);
+      const c1 = Number(m.price_cache_hit_credits);
+      it.ei = free ? 0 : (isFinite(i1) ? i1 / 100 : 0);
+      it.eo = free ? 0 : (isFinite(o1) ? o1 / 100 : 0);
+      it.ec = (!free && isFinite(c1) && c1 > 0) ? c1 / 100 : null;
+    }
+    items.push(it);
+  });
+  items.sort(function(a, b){
+    if (a.qt !== b.qt) return a.qt === 1 ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  return { items: items, groupRatio: 1, groups: {}, priced: items.length > 0 };
+}
+
 function parsePricing(j){
+  if (Array.isArray(j) && j.length && j[0] && typeof j[0] === 'object' &&
+      (j[0].price_in_credits != null || j[0].price_credits_per_1m != null) &&
+      String(j[0].name || '').trim()){
+    return parsePubModels(j);
+  }
   const raw = Array.isArray(j) ? j
     : (j && Array.isArray(j.data)) ? j.data
     : (j && j.data && Array.isArray(j.data.data)) ? j.data.data
@@ -3260,7 +3338,7 @@ function parsePricing(j){
     items: uniq,
     groupRatio: gr,
     groups: groups,
-    priced: uniq.some(function(m){ return m.mp > 0 || m.mr > 0; })
+    priced: uniq.some(function(m){ return m.mp > 0 || m.mr > 0 || !!m.yuan; })
   };
 }
 
@@ -3320,42 +3398,54 @@ function fetchModelData(s, onStep){
       return next();
     }
     function fail(e){
-      // 只有「带着身份还被拒」才算密钥问题；匿名 401 说明这站就是要令牌
+      // 价单类接口的 401 才叫「要登录」；/v1/models、/api/models 这类只给模型名的
+      // 接口本来就要密钥，它们回了 401 不代表价单被锁，别让它们把原因带偏
+      const pricingLike = (c.kind === 'pricing' || c.kind === 'ratio');
       if (e && (e.status === 456 || e.status === 451)) { why.guard = true; why.status = e.status; why.auth = false; }
-      else if (e && e.status === 401) why.auth = true;
+      else if (e && e.status === 401) { if (pricingLike) why.auth = true; else if (!why.status) why.status = 401; }
       else if (e && e.status) why.status = e.status;
       else why.blocked = true;   // TypeError（跨域被拦）、超时、断网
       // 记下站点原话：带着密钥/令牌还被拒时的那句最有用（能看出是密钥失效还是没权限）
       const m0 = e && e.serverMsg ? String(e.serverMsg).trim() : '';
       const authed = !!(c.key || c.uid);
-      if (m0 && (!why.msg || (authed && !why.msgAuthed))){ why.msg = m0; why.msgAuthed = authed; why.msgFrom = c.kind; }
+      if (m0 && (pricingLike || authed) && (!why.msg || (authed && !why.msgAuthed))){ why.msg = m0; why.msgAuthed = authed; why.msgFrom = c.kind; }
       // 站点其实公开了价单、只是没给跨域头（例如 api.jiuzhan.top）：
-      // 用「设置」里的余额代理把这份 JSON 转回来
-      const proxy = String(globalProxy || '').trim().replace(/\/+$/, '');
+      // 用「设置」里的余额代理把这份 JSON 转回来；自己填的那个不通时，
+      // 再退到面板自带的公共中转，别让一个坏代理把公开价单挡死
+      const gp = String(globalProxy || '').trim().replace(/\/+$/, '');
       const crossOrigin = !e || !e.status || e.status === 401 || e.status === 403;
       const aborted = !e || (!e.status && /abort/i.test(String((e && (e.message || e.name)) || '')));
       if (aborted) why.blocked = true;
       // 代理刚整条超时过，就别再拿后面每个地址去等它十几秒
       // 这里不理会 proxyBadUntil：那个冷却是为了 37 个站的余额排队，价单只有一次请求，
       // 被冷却挡掉就会出现「明明配了代理却只有模型名」的情况
-      if (proxy && crossOrigin && proxyTries < 4){
-        proxyTries++;
-        return fetchOnce({ url: proxy + '?u=' + encodeURIComponent(c.url), key: c.key, uid: c.uid, timeout: 12000 })
-          .then(ok)
-          .catch(function(e2){
-            if (e2 && (e2.status === 456 || e2.status === 451)) { why.guard = true; why.status = e2.status; why.auth = false; }
-            else if (e2 && e2.status === 401) why.auth = true;
-            else if (e2 && e2.serverMsg && !why.msg){ why.msg = String(e2.serverMsg).trim(); why.msgFrom = c.kind; }
-            else if (e2 && e2.status) why.status = e2.status;
-            else {
-              why.blocked = true;
-              if (!e2 || /abort/i.test(String((e2 && (e2.message || e2.name)) || ''))){
-                why.proxyTimeout = true;
-                proxyBadUntil = Date.now() + 120000;   // 两分钟内不再用这个代理
+      if (crossOrigin){
+        const proxyList = [];
+        if (gp) proxyList.push(gp);
+        if (DEFAULT_PROXY && DEFAULT_PROXY !== gp) proxyList.push(DEFAULT_PROXY);
+        let pk = 0;
+        function viaProxy(){
+          if (pk >= proxyList.length || proxyTries >= 6) return next();
+          const p = proxyList[pk++];
+          proxyTries++;
+          return fetchOnce({ url: p + '?u=' + encodeURIComponent(c.url), key: c.key, uid: c.uid, timeout: 12000 })
+            .then(ok)
+            .catch(function(e2){
+              if (e2 && (e2.status === 456 || e2.status === 451)) { why.guard = true; why.status = e2.status; why.auth = false; }
+              else if (e2 && e2.status === 401) { if (pricingLike) why.auth = true; }
+              else if (e2 && e2.serverMsg && !why.msg && (pricingLike || c.key || c.uid)){ why.msg = String(e2.serverMsg).trim(); why.msgFrom = c.kind; }
+              else if (e2 && e2.status) why.status = e2.status;
+              else {
+                why.blocked = true;
+                if (!e2 || /abort/i.test(String((e2 && (e2.message || e2.name)) || ''))){
+                  why.proxyTimeout = true;
+                  if (p === gp) proxyBadUntil = Date.now() + 120000;   // 自己填的那个不通，两分钟内别拿它排队
+                }
               }
-            }
-            return next();
-          });
+              return viaProxy();
+            });
+        }
+        return viaProxy();
       }
       return next();
     }
@@ -3391,6 +3481,14 @@ function namePriceOf(name){
 
 function modelPriceHTML(m){
   if (!modelPriced) return '';   // 只拿到模型名时不占价格列
+  // 已经是人民币口径的价单（自建聚合站）：不乘汇率、不套分组倍率
+  if (m && m.yuan){
+    if (m.free) return '<div class="mprice">免费<span class="u">/ 限时</span></div>';
+    if (m.qt === 1) return '<div class="mprice">¥' + money(m.mp) + '<span class="u">/ ' + (m.unit || '次') + '</span></div>';
+    return '<div class="mprice">输入 ¥' + money(m.ei) + '<span class="u">/ 1M</span>' +
+      '<span class="sub">输出 ¥' + money(m.eo) + '<span class="u">/ 1M</span></span>' +
+      (m.ec != null && m.ec > 0 ? '<span class="sub">缓存 ¥' + money(m.ec) + '<span class="u">/ 1M</span></span>' : '') + '</div>';
+  }
   if (m && m.dyn && m.ei == null && m.eo == null) return '<div class="mprice dyn">动态计费<span class="sub">按站点表达式算，看站点模型广场</span></div>';
   const gr = groupRatioForModel(m);
   const qpu = siteQuotaPerUnit || 500000;
@@ -3587,7 +3685,7 @@ function renderModels(){
         : modelErr === 'guard'
         ? ''
       : modelErr === 'blocked'
-        ? '浏览器没能连上站点接口（跨域被拦、超时或网络不通）。<br>点下面「刷新」再试一次。'
+        ? '站方没给跨域头，浏览器不许网页直接读；面板已经替你经中转去取了，这次也没连上。<br>点下面「刷新」再试一次。'
         : '没读到这个站点的报价。<br>它可能不是 new-api / one-api 系，或者接口路径不一样。<br>点下面「刷新」重试。';
     body.innerHTML = msg ? '<div class="mmsg" style="text-align:left;line-height:1.7">' + msg + '</div>' : '';
     body.style.display = msg ? '' : 'none';   // 护栏拦截：上面那条已经说清楚了，别留一块空白
@@ -3607,18 +3705,20 @@ function renderModels(){
   });
   if (!vis.length){ body.innerHTML = '<div class="mmsg">没有匹配的模型</div>'; return; }
 
-  // 只拿到模型名（站点没公开单价）
+  // 只拿到模型名（面板这次没取到单价）
   if (!modelPriced){
-    const because = modelErr === 'auth' ? '价单接口要登录：这个站把模型广场设成「需登录」，请在卡片里填访问令牌和用户 ID，再点刷新。'
-      : modelErr === 'proxytimeout' ? '价单接口跨域被拦，余额代理也没回话：到「设置 → 余额代理」点「测一下」。'
+    // 模型广场的价单大多是公开的。读不到通常不是「站方没公开」，而是跨域被拦、
+    // 中转没连上，或站方真把它设成需登录。三种情况分开说，别一律甩「价单被锁」。
+    const because = modelErr === 'auth' ? '这站把价单设成「需登录」了，接口回 401：在卡片里填「访问令牌」（有用户 ID 一起填）再点刷新就能看到官方单价。'
+      : modelErr === 'proxytimeout' ? '价单是公开的，但站点没给跨域头，面板得经中转去取，中转这次没回话（多半是你现在这个网络连不上它）：到「设置 → 余额代理」点「测一下」。'
       : modelErr === 'guard' ? '站点拦了境外出口（456），价单和余额都读不到。'
-      : modelErr === 'blocked' ? '价单接口跨域被拦，而你没配余额代理：到「设置 → 余额代理」填一个（或给站点配代理域名）。'
-      : '这个站点的价单接口没对外开放，面板只能读到模型名。';
+      : modelErr === 'blocked' ? '价单是公开的，可站点没开跨域，面板直接取被浏览器拦下、中转这次也没连上：点下面「刷新」再试一次。'
+      : '这站没提供公开的价单接口。';
     const parsed = vis.map(function(m){ return { m: m, np: namePriceOf(m.name) }; });
     const nP = parsed.filter(function(x){ return !!x.np; }).length;
     body.innerHTML = monitorNoteHTML() + '<div class="mnotice">' +
-      (nP ? '站点把价单锁了，面板读不到官方单价；带价格的 ' + nP + ' 条是从模型名里的标注解析出来的，名字里没写价的只显示名字。'
-          : '读不到单价，下面只有模型名。' + esc(because)) + '</div>' +
+      '这次没拿到官方单价：' + because +
+      (nP ? '<br>下面这 ' + nP + ' 条的价格是从模型名标注里解析的，其余只显示名字。' : '') + '</div>' +
       parsed.map(function(x){
         const m = x.m;
         const price = x.np
@@ -3922,8 +4022,17 @@ function loadMonitor(s, force, opt){
     const url = cands[i++];
     const auth = tok ? { key: tok, uid: uid } : {};
     const tryProxy = function(){
-      if (!gp) return next();
-      fetchOnce(Object.assign({ url: gp + '?u=' + encodeURIComponent(url), timeout: 15000 }, auth)).then(ok, next);
+      // 自己填的代理不通就退到面板自带的中转，别让一个坏代理把监控也挡死
+      const list2 = [];
+      if (gp) list2.push(gp);
+      if (DEFAULT_PROXY && DEFAULT_PROXY !== gp) list2.push(DEFAULT_PROXY);
+      let k = 0;
+      const step = function(){
+        if (k >= list2.length) return next();
+        const p = list2[k++];
+        fetchOnce(Object.assign({ url: p + '?u=' + encodeURIComponent(url), timeout: 15000 }, auth)).then(ok, step);
+      };
+      step();
     };
     fetchOnce(Object.assign({ url: url, timeout: 12000 }, auth)).then(ok, function(err){
       // 401/403：这个接口要登录，没有令牌就跳过；有令牌的话换代理再试一次
@@ -5973,6 +6082,7 @@ document.addEventListener('keydown', function(e){
 /* 启动 */
 applySkin(skin);
 saveTitle(loadTitle());
+document.documentElement.classList.remove('title-wait');
 render();
 
 let currentDay = today();
@@ -6062,9 +6172,13 @@ function showUpdateNotice(){
   const m = document.getElementById('maskUpdate');
   if (m) m.classList.add('show');
 }
+/* 有些版本只是修 bug、调样式，不值得为它弹窗：把 BUILD 写进这张表，
+   打开时只记版本、不弹；要回看还是点设置里的「更新说明」。 */
+const NO_POPUP_BUILDS = ['2026-12-29z'];
 function maybeUpdateNotice(){
   try {
     if (seenBuildGet() === BUILD) return;
+    if (NO_POPUP_BUILDS.indexOf(BUILD) >= 0){ seenBuildSet(BUILD); return; }
     if (!seenBuildSet(BUILD)) return;
     showUpdateNotice();
   } catch (e) {}
