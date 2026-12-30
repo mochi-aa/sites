@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f5ed">
+<title>永恒之书 · 动画分帧</title>
+<link rel="preload" href="assets/huiwen-mincho-full.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/study.css">
+<meta name="author" content="群青 · Blue Imago · https://github.com/Vuslat-Y/blue-imago">
+<meta name="description" content="Blue Imago · 永恒之书 — 群青 原作，本页为上游源码的未修改部署。">
+<link rel="license" href="https://github.com/Vuslat-Y/blue-imago/blob/main/LICENSE.md">
+<style id="imago-colophon">
+.imago-colophon{position:fixed;right:7px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;
+  font:500 8px/1.5 "Times New Roman",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;
+  color:#174089;opacity:.24;text-decoration:none;writing-mode:vertical-rl;mix-blend-mode:multiply;
+  transition:opacity .25s ease}
+.imago-colophon:hover,.imago-colophon:focus-visible{opacity:.7}
+</style>
+</head>
+<body>
+<main>
+  <section id="reader" aria-label="移动端样书">
+    <iframe title="永恒之书 · 八册互动样书" allow="fullscreen"></iframe>
+    <a class="jump" href="#orbit">星轨全图<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7 10 14 17 7"/></svg></a>
+  </section>
+  <section id="orbit" aria-label="梦境动画放大与分帧">
+    <header>
+      <h1>永恒之书 · 动画分帧<small lang="en">BLUE IMAGO</small></h1>
+      <nav>
+        <button id="zoom" aria-pressed="false">近看</button>
+        <a href="book.html" target="_blank" rel="noopener">完整样书 ↗</a>
+      </nav>
+    </header>
+    <div class="lens">
+      <canvas width="1640" height="1640" aria-label="梦境双月、墨蝶与完整外轨"></canvas>
+    </div>
+    <div id="transport">
+      <nav class="moments" aria-label="定格看这一刻">
+        <button data-age=".78">细脉</button>
+        <button data-age="1.36">字雨</button>
+        <button data-age="1.94">落雾</button>
+        <button data-age="2.63">展翅</button>
+        <button data-age="3.52">掠光</button>
+        <button data-age="4.39">星砂</button>
+        <button data-age="6.29">蝶渡</button>
+        <button data-age="8.46">连星</button>
+      </nav>
+      <div class="timeline">
+        <button id="prev" title="上一帧（←）" aria-label="上一帧"><svg viewBox="0 0 20 20"><path d="M4 4v12M16 4 7 10l9 6Z"/></svg></button>
+        <button id="play" title="播放或暂停（空格）" aria-label="暂停"><svg viewBox="0 0 20 20"><path class="pause" d="M7 3v14M13 3v14"/><path class="start" d="M5 3 16 10 5 17Z"/></svg></button>
+        <button id="next" title="下一帧（→）" aria-label="下一帧"><svg viewBox="0 0 20 20"><path d="M16 4v12M4 4l9 6-9 6Z"/></svg></button>
+        <input type="range" min="0" max="1" step="any" value="0" aria-label="本轮进度">
+        <span id="time" aria-hidden="true">0.00 s</span>
+      </div>
+      <footer>
+        <nav class="actions" aria-label="轮次">
+          <button id="replay">重映</button>
+          <button id="reverse">换向</button>
+          <button id="cycle" title="在双轮连映和穿插四次常轮之间切换">连映</button>
+        </nav>
+        <nav class="rates" aria-label="播放速度">
+          <button data-speed=".2">0.2×</button>
+          <button data-speed=".5">0.5×</button>
+          <button data-speed="1" aria-pressed="true">原速</button>
+          <button data-speed="1.5">1.5×</button>
+        </nav>
+      </footer>
+    </div>
+    <div id="idle" hidden><button id="return">回到梦境，继续看星轨</button></div>
+    <a class="jump" href="#reader">回到书页<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 13 10 6 17 13"/></svg></a>
+  </section>
+</main>
+<script src="js/study.js"></script>
+
+<a class="imago-colophon" href="https://github.com/Vuslat-Y/blue-imago" target="_blank" rel="noopener">Blue Imago · 群青 · 上游源码</a>
+</body>
+</html>

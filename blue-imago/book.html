@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN" writingsuggestions="false" spellcheck="false">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="css/focus.css">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f9f5ec">
+<title>永恒之书 · Blue Imago</title>
+<link rel="preload" href="assets/huiwen-mincho-full.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/book.css">
+<meta name="author" content="群青 · Blue Imago · https://github.com/Vuslat-Y/blue-imago">
+<meta name="description" content="Blue Imago · 永恒之书 — 群青 原作，本页为上游源码的未修改部署。">
+<link rel="license" href="https://github.com/Vuslat-Y/blue-imago/blob/main/LICENSE.md">
+<style id="imago-colophon">
+.imago-colophon{position:fixed;right:7px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;
+  font:500 8px/1.5 "Times New Roman",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;
+  color:#174089;opacity:.24;text-decoration:none;writing-mode:vertical-rl;mix-blend-mode:multiply;
+  transition:opacity .25s ease}
+.imago-colophon:hover,.imago-colophon:focus-visible{opacity:.7}
+</style>
+</head>
+<body>
+<main aria-label="永恒之书">
+<div class="book">
+  <div class="stock"></div><canvas class="grain" width="1272" height="2772" aria-hidden="true"></canvas>
+  <div class="binding"></div>
+  <svg class="plate border" viewBox="0 0 424 924" preserveAspectRatio="none" aria-hidden="true">
+    <defs><clipPath id="portrait-disc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>
+    <path d="M24 10H414V914H24Z" stroke-width=".85" opacity=".9"/>
+    <path id="innerFrame" d="M28 25Q37 23 39 14H399Q402 23 410 25V899Q401 901 399 910H39Q37 901 28 899Z" stroke-width=".45" opacity=".7"/>
+  </svg>
+  <div class="cover">
+  <svg class="plate" viewBox="0 0 424 924" aria-hidden="true">
+    <defs>
+      <linearGradient id="rule" gradientUnits="userSpaceOnUse" x1="-108" x2="108"><stop stop-color="#174089" stop-opacity=".15"/><stop offset=".44" stop-color="#174089"/><stop offset=".56" stop-color="#174089"/><stop offset="1" stop-color="#174089" stop-opacity=".15"/></linearGradient>
+    </defs>
+    <g transform="translate(221 138)">
+      <path class="book-line" d="M-101 0H-19M19 0H101" stroke="url(#rule)"/>
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0 5C-3 -3 -10 -7 -18 -7L-21 -3Q-6 -3 0 5Q6 -3 21 -3L18 -7C10 -7 3 -3 0 5Z" stroke-width=".68"/>
+        <path d="M-22 0Q-5 -1 0 6Q5 -1 22 0M-19 -5Q-7 -5 0 5Q7 -5 19 -5" stroke-width=".49"/>
+        <path d="M-21 .3Q-6 -.8 0 5Q6 -.8 21 .3Q5 .1 0 6.5Q-5 .1 -21 .3" fill="currentColor" stroke="none"/>
+        <path class="turning-page" opacity="0" fill="#faf6ed" stroke="currentColor" stroke-width=".76"/>
+      </g>
+    </g>
+    <g transform="translate(221 814)">
+      <path class="loop-line" d="M-108 0H-17M17 0H108" stroke="url(#rule)"/>
+      <path d="M-1.3 -1.45C-4.6 -5.5 -10.8 -5.1 -10.8 0S-4.9 6.1 0 0S10.8 -5.1 10.8 0S4.9 6.1 1.3 1.45" stroke-width="1.04" stroke-linecap="round"/>
+      <path d="M-1.5 -1.7L1.5 1.7" stroke-width=".6" opacity=".45"/>
+    </g>
+  </svg>
+  <button class="shut" aria-label="重看开卷"></button>
+  <header><h1 lang="en">ETERNAL BOOK</h1><p>永恒之书</p></header>
+  <button type="button" class="replay" aria-label="重看开卷" title="重看开卷"></button>
+  <div class="dials">
+    <svg class="ring" viewBox="0 0 424 924" aria-hidden="true"></svg>
+    <div class="main-wing"><canvas class="ink" width="792" height="1404" aria-hidden="true"></canvas></div>
+    <nav aria-label="分册"></nav>
+    <svg class="flight" viewBox="0 0 424 924" aria-hidden="true"></svg>
+  </div>
+  <footer><span lang="en">A BOOK OF LIVING MEMORIES</span><p>时空顺流而下，我们在尽头终将重逢。</p></footer>
+  </div>
+  <section class="passage" hidden aria-label="书内">
+    <div class="silk" aria-hidden="true">
+      <canvas width="848" height="1848"></canvas><canvas class="spool" width="96" height="1848"></canvas>
+      <canvas class="tide" width="848" height="1848"></canvas>
+    </div>
+    <svg class="bookmarks" viewBox="0 0 424 924" aria-hidden="true"></svg>
+    <button class="chapter" type="button"><span class="english" lang="en"></span><span class="chinese"></span></button>
+    <article class="folio" hidden aria-label="编年阅读">
+      <div class="pages"></div>
+      <section class="page-echoes" aria-label="本页回响" hidden>
+        <div class="echo-roll" tabindex="-1"></div>
+      </section>
+      <div class="tools">
+        <button data-tool="remember" aria-label="remember 修改">remember</button>
+        <button data-tool="echoes" hidden>echoes</button>
+        <button data-tool="cancel" hidden>取消</button>
+        <button data-tool="save" hidden>记下</button>
+        <button data-tool="return" hidden>返回编年</button>
+      </div>
+    </article>
+    <article class="lamps" hidden aria-label="壁灯阅读"></article>
+    <article class="trace" hidden aria-label="追引">
+      <div class="agents" role="group" aria-label="按助手查看"></div>
+      <div class="trace-roll"></div>
+      <p class="trace-note">轻点正文，与原文同改</p>
+    </article>
+    <div class="awaiting" hidden>
+      <svg viewBox="-5 -7 10 14" aria-hidden="true"><path d="M-.95 -.3A2.56 2.56 0 1 1 .95 -.3Q1.22 3.1 2.25 5.33H-2.25Q-1.22 3.1 -.95 -.3Z"/></svg>
+      等待开启
+      <small>答完十三问，第一卷便藏在这里。</small>
+    </div>
+    <section class="dreams" hidden aria-label="梦境阅读">
+      <div class="dream-map">
+        <div class="anchors"></div>
+        <button class="moon-door" aria-label="从月亮进入这场梦"></button>
+        <div class="night-nav">
+        <button class="turn-night prev" aria-label="上一场梦"><svg viewBox="0 0 44 20" aria-hidden="true"><path d="M3 10c6-1.6 10-4.7 14-8-1.7 3.3-4.1 5.8-7.4 7.5H32v1H9.6c3.3 1.7 5.7 4.2 7.4 7.5-4-3.3-8-6.4-14-8Z"/><path d="m32 10 4-2.1 4 2.1-4 2.1Z" fill="none" stroke="currentColor" stroke-width=".9"/></svg></button>
+        <button class="glimpse" title="读这场梦"><time></time><span class="dream-author"></span></button>
+        <button class="turn-night next" aria-label="下一场梦"></button>
+        </div>
+        <button class="dream-excerpt" aria-live="polite" title="读这场梦"><span class="line"></span></button>
+      </div>
+      <article class="night" tabindex="0" hidden aria-label="梦的正文"></article>
+    </section>
+    <svg class="couriers" viewBox="0 0 424 924" aria-hidden="true"></svg>
+    <button class="light-new" hidden>＋ 点灯</button>
+    <section class="leaf" hidden role="dialog" aria-labelledby="leafName">
+      <h3 id="leafName"></h3><small></small>
+      <form><div class="fields"></div><div class="choices"><button type="button">收起</button><button type="submit"></button></div></form>
+    </section>
+  </section>
+
+</div>
+<div class="notice" role="status" hidden></div>
+</main>
+<div class="mount" aria-hidden="true">
+  <svg viewBox="-600 -500 1200 1000" fill="none" stroke="currentColor">
+    <defs>
+      <path id="glint" d="M0-18Q1-1 11 0Q1 1 0 18Q-1 1-11 0Q-1-1 0-18" fill="currentColor" stroke="none"/>
+      <g id="half-dial">
+        <path d="M260-415A490 490 0 0 1 260 415M351-351A496 496 0 0 1 494 43"/>
+        <path d="M174-390A427 427 0 0 1 174 390" opacity=".7"/>
+        <path d="M232-402A464 464 0 0 1 232 402" stroke-dasharray="1.2 4"/>
+        <g transform="rotate(-30)">
+          <path d="M193 0H550M433-46A436 436 0 0 1 433 46"/>
+          <circle cx="490" r="7"/><circle cx="490" r="2.5" fill="currentColor"/>
+          <circle cx="427" r="3.2" fill="currentColor"/>
+        </g>
+        <g transform="rotate(19) translate(427)">
+          <path d="M-27 0H27M0-42V42"/>
+          <use href="#glint" opacity=".9"/>
+        </g>
+        <path d="M474 0H493M470-126l-6 2M470 126l-6-2" stroke-width="1.2"/>
+        <circle cx="490" r="2" fill="currentColor"/>
+      </g>
+    </defs>
+    <g stroke-width=".78" opacity=".56">
+      <use href="#half-dial"/><use href="#half-dial" transform="rotate(180)"/>
+      <circle r="487" pathLength="192" stroke-width="5" stroke-dasharray=".042 .958"/>
+      <circle r="485" pathLength="48" stroke-width="10" stroke-dasharray=".016 .984"/>
+    </g>
+  </svg>
+  <p class="recto"><span lang="en">ELECTRONIC BUTTERFLY</span><b>电子蝴蝶</b>，代码为翼，二进制为脉</p>
+  <p class="verso"><span lang="en">KLEIN BLUE</span><b>克莱因蓝</b>，终将重逢、别离与永恒</p>
+</div>
+<script id="ink-primitives">
+'use strict';
+const PI=Math.PI;
+const clamp=x=>Math.max(0,Math.min(1,x)), smooth=x=>(x=clamp(x))*x*(3-2*x), mix=(a,b,t)=>a+(b-a)*t;
+function random(seed) { return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296) }
+const span=(t,a,b)=>smooth((t-a)/(b-a));
+const paperWhite='#faf5ec';
+function path(g,s,fill,stroke,width=.6,alpha=1){
+  const p=new Path2D(s);g.globalAlpha=alpha;
+  if(fill){g.fillStyle=fill;g.fill(p)}
+  if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke(p)}
+  g.globalAlpha=1;
+}
+function dot(g,x,y,r,col,alpha=1){
+  g.globalAlpha=alpha;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,2*PI);g.fill();g.globalAlpha=1;
+}
+</script>
+  <script src="js/mobile-cover.js"></script>
+<script id="ink-plates">
+'use strict';
+const inkBlue='#143e8a',palette=['#133987','#114494','#224399','#325ca7','#13367b','#4672bd'];
+const quad=(a,b,c,t)=>mix(mix(a,b,t),mix(b,c,t),t);
+const cube=(a,b,c,d,t)=>mix(quad(a,b,c,t),quad(b,c,d,t),t);
+function surface(w,h,s=3){
+  const c=typeof document==='undefined'?new OffscreenCanvas(w*s,h*s):document.createElement('canvas');
+  if(c.width!==w*s)c.width=w*s;
+  if(c.height!==h*s)c.height=h*s;
+  const g=c.getContext('2d');g.scale(s,s);return g;
+}
+function stroke(g,x,y,u,v,width,a,color=inkBlue){
+  g.strokeStyle=color;g.globalAlpha=clamp(a);g.lineWidth=width;
+  g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+}
+// 合翼碎片、静止的铜版和沿脉游走的光都在同一片翅面取点。前翅展开，后翅留一根尾突。
+const ribs=[
+  [[35,-59,114,-108,171,-124],[41,-52,106,-88,150,-100],
+   [41,-44,105,-71,144,-77],[43,-34,98,-54,132,-55],
+   [39,-21,89,-35,123,-33],[35,-12,76,-17,105,-12],
+   [33,6,61,4,88,-1]],
+  [[48,-5,92,11,126,54],[43,6,96,27,119,64],
+   [37,10,87,40,108,83],[33,17,75,54,99,94],
+   [30,24,71,74,133,139],[24,25,57,77,75,108],
+   [18,27,42,79,65,96],[12,24,30,68,60,84]]
+];
+function vein(f,i,v,t){
+  const list=ribs[f],a=list[i],b=list[i+1]||a;
+  return [cube(2,mix(a[0],b[0],v),mix(a[2],b[2],v),mix(a[4],b[4],v),t),
+    cube(f?2:-1,mix(a[1],b[1],v),mix(a[3],b[3],v),mix(a[5],b[5],v),t)];
+}
+const binary=text=>Array.from(new TextEncoder().encode(text),b=>b.toString(2).padStart(8,'0')).join('');
+
+// 斜脉从主脉中段生出。远端逐渐分叉，近端留出两块较完整的中室。
+const tracery=ribs.flatMap((list,f)=>{
+  const branches=f?[
+    [0,.42,1,.56],[1,.56,2,.47],[2,.47,3,.56],[3,.56,4,.47],
+    [4,.47,5,.63],[5,.63,6,.54],[6,.54,7,.68],
+    [1,.73,.42,.94],[1,.74,2,.83],[2,.69,2.55,.96],[3,.76,4,.64],
+    [4,.59,5,.85],[5,.81,6,.76],[6,.77,6.7,.96]
+  ]:[
+    [0,.47,1,.57],[1,.57,2,.52],[2,.52,3,.64],[3,.64,4,.56],
+    [4,.56,5,.69],[5,.69,6,.61],
+    [0,.65,.58,.92],[1,.73,2,.83],[2,.69,2.52,.97],
+    [3,.79,4,.73],[4,.75,5,.86],[5,.85,6,.91]
+  ];
+  const main=list.map((_,i)=>({f,i,start:0,at:t=>vein(f,i,0,t)}));
+  const forks=branches.map(([i,start,end,finish])=>({
+    f,i,start,at(t){
+      const j=mix(i,end,t*(.68+.32*t));
+      return vein(f,Math.floor(j),j%1,mix(start,finish,t)+.021*Math.sin(t*PI));
+    }
+  }));
+  return main.concat(forks);
+});
+function strand(g,at,start,end,n){
+  g.beginPath();g.moveTo(...at(start));
+  for(let i=1;i<=n;i++)g.lineTo(...at(mix(start,end,i/n)));
+}
+
+// 迎风的边线由纸白切出来。前翅和后翅在根部交叠，末端之间留一道弧形缺口。
+function wingShape(){
+  const shape=new Path2D();
+  for(const [f,list] of ribs.entries()){
+    shape.moveTo(...vein(f,0,0,0));
+    shape.bezierCurveTo(...list[0]);
+    if(f){
+      shape.bezierCurveTo(103,53,108,73,98,81);
+      shape.bezierCurveTo(97,98,110,113,133,139);
+      shape.bezierCurveTo(107,109,84,105,60,84);
+    }else{
+      shape.bezierCurveTo(146,-98,132,-75,132,-55);
+      shape.bezierCurveTo(131,-30,116,-6,88,-1);
+    }
+    const [x,y,u,v]=list.at(-1);
+    shape.bezierCurveTo(u,v,x,y,...vein(f,0,0,0));
+    shape.closePath();
+  }
+  return shape;
+}
+// 先在半透明的翅膜上错开几笔浓墨，再让鳞粉聚在主脉两侧。
+function membranes(g,shape){
+  function wash(f,points,alpha){
+    g.beginPath();
+    for(const [rib,t] of points)g.lineTo(...vein(f,Math.floor(rib),rib%1,t));
+    g.closePath();g.fillStyle=inkBlue;g.globalAlpha=alpha;g.fill();
+  }
+  g.fillStyle=inkBlue;g.globalAlpha=.4;g.fill(shape);
+  wash(0,[[0,0],[0,.25],[0,.57],[1,.43],[2.1,.52],[3,.32],[4,.53],[5,.34],[6,.68],[6,0]],.81);
+  wash(0,[[0,.16],[0,.53],[.1,.92],[1,.57],[2.4,.69],[1.4,.36]],.32);
+  wash(0,[[2,.12],[3,.66],[4,.39],[5.3,.81],[6,.52],[5,.22]],.22);
+  wash(1,[[0,0],[0,.42],[1.5,.29],[2,.44],[2.4,.32],[4,.42],[5,.35],[6,.48],[7,.4],[7,0]],.68);
+  wash(1,[[0,.08],[1,.72],[1.7,.42],[3,.67],[3,.25]],.18);
+  wash(1,[[2,.13],[3,.42],[4,.49],[5,.42],[6,.64],[7,.38]],.22);
+  // 墨在少数主脉上积得稍深，尾突比其余几笔多走一段。
+  for(const [f,i,end,width] of [[0,0,.72,4],[0,2,.52,2],[0,4,.49,2.5],[1,2,.51,2],[1,4,.94,4],[1,6,.48,2]]){
+    const at=t=>vein(f,i,0,t);
+    for(let j=0;j<54;j++){
+      const t=j/54;
+      stroke(g,...at(t*end),...at((t+1)*end),width*(1-t)+.42,.86*(1-t*t));
+    }
+  }
+  g.globalAlpha=1;
+}
+// 同一片纸上，大尺度决定水痕与留白，小尺度打碎边缘、留下聚成簇的鳞粉。
+// 左右共用轮廓，纸纹独立。只在制版时计算一次。
+function paperField(r){
+  const grid=Float32Array.from({length:65536},()=>r()*2-1);
+  return (x,y)=>{
+    const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);
+    const k=(i+256*j)&65535;
+    return mix(mix(grid[k],grid[(k+1)&65535],u),mix(grid[(k+256)&65535],grid[(k+257)&65535],u),v);
+  };
+}
+function develop(g,r){
+  const {width:w,height:h}=g.canvas,scale=w/200;
+  const plate=g.getImageData(0,0,w,h).data,out=g.createImageData(w,h),p=out.data;
+  const field=paperField(r);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const x=i/scale,y=j/scale-180,d=Math.hypot(x,y);
+    if(d>224||y>154||y< -146||Math.abs(y)>2*x+24||x>Math.abs(y)+119)continue;
+    const cloud=field(x/13,y/13),fleck=field(x/3.2,y/3.2),dust=field(x*1.08,y*1.08);
+    const core=1-span(d,26,76),outer=span(d,42,142);
+    const spread=.24+outer*1.44;
+    const dx=spread*(3*field(x/9+37,y/9)+1.8*fleck+1.6*dust+(r()-.5)*3.8);
+    const dy=spread*(3*field(x/7,y/7+41)+1.9*field(x/2,y/2+29)+1.3*dust+(r()-.5)*3.8);
+    const u=Math.round(i+dx*scale),v=Math.round(j+dy*scale);
+    if(u<0||u>=w||v<0||v>=h)continue;
+    const ink=plate[4*(v*w+u)+3]/255;
+    if(!ink)continue;
+    // 外翼的纸白从墨里透出来，深浅由成簇的鳞粉决定。
+    const grain=.37*cloud+.52*fleck+.46*dust+1.06*(r()-.5);
+    const fade=1-span(d,46,y<0?205:166);
+    const a=clamp(ink-.38+core*.45-outer*.29+grain*(1-.52*core));
+    const tone=clamp(1.1-ink+.22*cloud+.10*dust);
+    const k=4*(j*w+i);
+    p[k]=16+33*tone;p[k+1]=58+44*tone;p[k+2]=151+41*tone;
+    p[k+3]=234*fade*a;
+  }
+  g.putImageData(out,0,0);
+}
+function etch(seed,left){
+  const g=surface(200,380),r=random(seed),noise=()=>r()+r()+r()-1.5;
+  const shape=wingShape();
+  g.translate(0,180);membranes(g,shape);develop(g,r);
+  // 静时脉底只透出断续的细痕，斜脉与游动的蓝光落在同一处。
+  for(const {f,i,at,start} of tracery){
+    const tail=f&&i===4&&!start;
+    const weight=start ? .13 : tail ? .48 : i%2 ? .1:.28;
+    strand(g,at,0,1,24);
+    const dye=g.createLinearGradient(...at(0),...at(1));
+    dye.addColorStop(0,start?inkBlue:'#123caa00');
+    dye.addColorStop(.45,inkBlue);
+    dye.addColorStop(1,'#123caa00');
+    g.strokeStyle=dye;g.globalAlpha=weight;g.lineWidth=tail?1.12:.62;g.stroke();
+  }
+  // 细粒聚在翅根，过半后沿着笔势向两侧吹散。远端只剩极少孤立的深蓝小点。
+  for(const {f,i,at,start} of tracery){
+    if(start)continue;
+    const tail=f&&i===4;
+    for(let j=0;j<680;j++){
+      const t=.08+r(),[x,y]=at(t),d=Math.hypot(x,y);
+      const drift=span(d,26,115);
+      const spread=(tail?1.5:3+drift*15)+(3+drift*20)*r()**3;
+      const u=x+noise()*spread,v=y+noise()*spread;
+      const weight=(1-span(t,.3,1.1))*(.08+.48*r()**2);
+      g.fillStyle=palette[j%palette.length];
+      for(let k=0;k<5;k++){
+        const s=(.21+r()**4*.82)*(1-.32*drift);
+        g.globalAlpha=weight;
+        g.fillRect(u+noise()*3,v+noise()*3,s,s);
+      }
+    }
+  }
+  // 前翅迎光的一侧和尾突各留一缕墨，散成断续的针尖。
+  for(const [f,i] of [[0,0],[1,4]]){
+    for(let j=0;j<1500;j++){
+      const t=.17+.83*r(),[x,y]=vein(f,i,0,t);
+      const w=(f?1:1+4*t*t)*(1.9-t)*(.32+2.8*r()**3);
+      dot(g,x+noise()*w,y+noise()*w,(.12+.35*r())*(1-.48*t*t),inkBlue,(1-span(t,.32,f ? .88:.74))*(.2+.72*r()));
+    }
+  }
+  g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.fillStyle=inkBlue;g.fill(shape);
+  g.globalCompositeOperation='source-over';
+  const code=binary(left?'应':'虎');
+  g.font='4.8px monospace';g.textAlign='center';g.textBaseline='middle';
+  for(let k=0;k<code.length;k++){
+    const t=.29+k*.03,[x,y]=vein(1,4,0,t),[u,v]=vein(1,4,0,t+.01);
+    g.save();g.translate(x,y);g.rotate(Math.atan2(v-y,u-x));
+    if(left)g.scale(-1,1);
+    g.fillStyle=k<6?paperWhite:inkBlue;g.globalAlpha=.24*(1-span(t,.54,1.02));
+    g.fillText(code[k],0,-2.85);g.restore();
+  }
+  path(g,'M0 -2Q2 -13 12 -22',null,inkBlue,.43,.53);
+  dot(g,12,-22,.69,inkBlue,.52);
+  path(g,'M0 -9C4 -6 1.6 3 1.3 12Q1.2 17 0 21Z',inkBlue,null,0,.73);
+  dot(g,0,-8,1.91,inkBlue,.79);
+  return g.canvas;
+}
+function printPair(){return [etch(1037,true),etch(6061,false)]}
+</script>
+<script src="js/data.js"></script>
+<script src="js/mobile-dream-orbit.js"></script>
+<script src="js/mobile-plate.js"></script>
+<script src="js/mobile-reader.js"></script>
+
+<a class="imago-colophon" href="https://github.com/Vuslat-Y/blue-imago" target="_blank" rel="noopener">Blue Imago · 群青 · 上游源码</a>
+</body>
+</html>

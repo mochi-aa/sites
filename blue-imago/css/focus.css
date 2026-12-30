@@ -1,0 +1,19 @@
+/* 打开弹窗、归还焦点和输入文字时也可能命中 :focus-visible。
+   只标出可操作的内容，整页容器、题头与正文不加框。增强对比时保留系统提示。 */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  :where(:focus) { outline: none; }
+  :where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):focus-visible {
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb,currentColor 72%,transparent);
+    text-underline-offset: .25em;
+  }
+  /* 目录与原文整行都能点，焦点落到一行时避免给整篇正文划线。 */
+  :where(button, [role="button"]):where(:has(div, p, article, .caption), .row):focus-visible {
+    text-decoration: none;
+    text-shadow: 0 0 .55em color-mix(in srgb,currentColor 52%,transparent);
+  }
+  :where(button, a[href], [role="button"]):focus-visible > :where(svg, img),
+  :where(button:empty, input:is([type=checkbox],[type=radio],[type=range]), [role="slider"], [role="switch"]):focus-visible {
+    filter: drop-shadow(0 0 3px color-mix(in srgb,currentColor 60%,transparent));
+  }
+}
